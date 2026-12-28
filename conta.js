@@ -1,0 +1,162 @@
+/* Conta e dados na internet (Supabase). Só é carregado quando o app abre pelo endereço na web.
+   A chave abaixo é pública por natureza: quem protege os dados são as regras do banco (supabase/migrations). */
+'use strict';
+self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receive, depois }) => {
+  const URL_BANCO = 'https://lvjzvahzruxuvbmxdksl.supabase.co', CHAVE = 'sb_publishable_bRC2L94XmlZiydYOmC0E4Q_1r2CtxYm';
+  const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
+  const sb = supabase.createClient(URL_BANCO, CHAVE);
+  let uid = null, user = null, pronto = false, ultimo = new Map();
+
+  /* ---------- mensagens ---------- */
+  const semRede = e => e?.name === 'AuthRetryableFetchError' || /fetch|network/i.test(e?.message || '');
+  const ERROS = {
+    invalid_credentials: 'E-mail ou senha não conferem.',
+    email_not_confirmed: 'Falta confirmar seu e-mail. Abra a mensagem que enviamos e toque no link.',
+    user_already_exists: 'Já existe uma conta com este e-mail. Volte e toque em Entrar.',
+    email_exists: 'Já existe uma conta com este e-mail.',
+    weak_password: 'Escolha uma senha mais forte, com pelo menos 8 caracteres, letras e números.',
+    same_password: 'A senha nova é igual à atual.',
+    email_address_invalid: 'Confira o e-mail digitado.',
+    validation_failed: 'Confira o e-mail digitado.',
+    signup_disabled: 'A criação de contas está fechada.',
+    email_address_not_authorized: 'O app ainda não consegue enviar mensagens para este e-mail. Avise quem cuida do app.',
+    over_email_send_rate_limit: 'Muitos e-mails enviados. Espere uma hora e tente de novo.',
+    over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+  };
+  const texto = e => semRede(e) ? 'Sem conexão. Confira a internet e tente de novo.' : ERROS[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';
+  const certo = ({ data, error }) => { if (error) throw error; return data; };
+
+  /* ---------- telas de fora ---------- */
+  const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
+  const email = (v = '') => field('E-mail', `<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none" value="${esc(v)}">`);
+  const ver = '<label class="row"><input type="checkbox" data-ver>Mostrar senha</label>';
+  const fim = botao => `<p class="neg" data-er role="alert" hidden></p><button class="p">${botao}</button>`;
+  const ir = (v, t) => `<button type="button" data-ir="${v}">${t}</button>`;
+  const TELAS = {
+    entrar: v => ['Entrar', `${email(v)}${senha('senha', 'Senha')}${ver}${fim('Entrar')}`, ir('criar', 'Criar conta') + ir('esqueci', 'Esqueci a senha')],
+    criar: v => ['Criar conta', `${field('Seu nome', '<input id="c-nome" name="nome" required maxlength="60" autocomplete="name">')}${email(v)}${senha('senha', 'Senha, com 8 caracteres ou mais', 'nova')}${ver}${fim('Criar conta')}`, ir('entrar', 'Já tenho conta')],
+    esqueci: v => ['Esqueci a senha', `<p>Enviamos um link para você escolher uma senha nova.</p>${email(v)}${fim('Enviar link')}`, ir('entrar', 'Voltar')],
+    nova: () => ['Escolha uma senha nova', `${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}${fim('Salvar senha')}`, ''],
+  };
+  function tela(nome, v = '', aviso = '') {
+    const [titulo, campos, outros] = TELAS[nome](v);
+    document.body.dataset.fora = '';
+    $('#top').innerHTML = '<h1>Saldo Claro</h1>';
+    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2><form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
+    $('#main h2').focus();
+  }
+  function semDados() {
+    $('#main').innerHTML = '<div class="empty"><h2>Não consegui buscar seus dados</h2><p>Confira a internet. O que você já lançou está guardado na sua conta.</p><button class="p" data-ir="denovo">Tentar de novo</button></div>';
+  }
+
+  /* ---------- dados ---------- */
+  async function busca() {
+    const m = new Map(), passo = 1000;
+    for (let i = 0; ; i += passo) {
+      const l = certo(await sb.from('registros').select('id,d').order('id').range(i, i + passo - 1));
+      for (const r of l) m.set(r.id, r.d);
+      if (l.length < passo) return m;
+    }
+  }
+  const store = {
+    async save(ch) {
+      certo(await sb.rpc('salvar', { ch }));
+      for (const [id, d] of ch) d ? ultimo.set(id, d) : ultimo.delete(id);
+    },
+    /* Sem conexão, volta ao último estado que o banco confirmou: a tela não pode mostrar o que não foi salvo. */
+    async reload() { receive(new Map(ultimo)); ultimo = await busca(); receive(new Map(ultimo)); },
+  };
+  async function entrar(sessao) {
+    user = sessao.user; uid = user.id;
+    delete document.body.dataset.fora;
+    $('#main').innerHTML = '<p class="mut">Abrindo seus dados…</p>';
+    try { ultimo = await busca(); } catch { semDados(); return; }
+    pronto = true;
+    abrir(store, new Map(ultimo));
+  }
+  /* Ao voltar para o app, busca o que mudou em outro aparelho. */
+  const atualiza = () => { if (pronto && document.visibilityState === 'visible') depois(() => store.reload()); };
+  document.addEventListener('visibilitychange', atualiza);
+  addEventListener('online', () => pronto ? atualiza() : uid && inicio());
+
+  async function inicio() {
+    const { data, error } = await sb.auth.getSession(), s = data?.session;
+    if (location.hash) history.replaceState(null, '', AQUI);
+    if (!s && semRede(error)) { semDados(); return; }
+    if (link.get('error_code')) { tela('entrar', '', 'Este link venceu ou já foi usado. Peça outro, se precisar.'); return; }
+    if (!s) { tela('entrar', '', link.get('message') ? 'Primeiro link confirmado. Falta tocar no link enviado ao outro e-mail.' : ''); return; }
+    if (link.get('type') === 'recovery') { tela('nova'); return; }
+    await entrar(s);
+    if (link.get('type') === 'email_change') toast('E-mail alterado.');
+  }
+
+  /* Saiu ou trocou de conta em outra aba: recomeça, para nunca misturar dados de duas pessoas. */
+  sb.auth.onAuthStateChange((_, s) => { if (uid && s?.user?.id !== uid) location.reload(); else if (uid) user = s.user; });
+
+  /* ---------- minha conta ---------- */
+  const nome = () => user?.user_metadata?.nome || '';
+  A.conta = () => open('Minha conta', `
+    <form data-c="nome"><h3>Nome</h3>${field('Como quer ser chamado', `<input id="c-nome" name="nome" required maxlength="60" autocomplete="name" value="${esc(nome())}">`)}${fim('Salvar nome')}</form>
+    <form data-c="email"><h3>E-mail</h3><p class="mut">Hoje: ${esc(user.email)}</p>${field('E-mail novo', '<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none">')}${senha('atual', 'Sua senha')}${fim('Trocar e-mail')}</form>
+    <form data-c="senha"><h3>Senha</h3><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual2', 'Senha atual')}${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}<p class="sm mut">Os outros aparelhos vão precisar entrar de novo.</p>${fim('Trocar senha')}</form>`);
+  A.sair = async () => {
+    await depois(() => {});
+    const { error } = await sb.auth.signOut({ scope: 'local' });
+    if (error) toast(texto(error));
+  };
+
+  const confere = async password => certo(await sb.auth.signInWithPassword({ email: user.email, password }));
+  const ENVIA = {
+    async entrar(f) { await entrar(certo(await sb.auth.signInWithPassword({ email: f.email, password: f.senha })).session); },
+    async criar(f) {
+      const d = certo(await sb.auth.signUp({ email: f.email, password: f.senha, options: { data: { nome: f.nome }, emailRedirectTo: AQUI } }));
+      if (d.session) await entrar(d.session);
+      else tela('entrar', f.email, 'Enviamos um link para o seu e-mail. Toque nele para confirmar e depois entre aqui. Se você já tinha conta, é só entrar.');
+    },
+    async esqueci(f) {
+      certo(await sb.auth.resetPasswordForEmail(f.email, { redirectTo: AQUI }));
+      tela('entrar', f.email, 'Se existe conta com este e-mail, o link está a caminho. Olhe também o spam.');
+    },
+    async nova(f) {
+      certo(await sb.auth.updateUser({ password: f.senha }));
+      await sb.auth.signOut({ scope: 'others' });
+      await entrar(certo(await sb.auth.getSession()).session);
+      toast('Senha nova salva.');
+    },
+    async nome(f) { user = certo(await sb.auth.updateUser({ data: { nome: f.nome } })).user; close(); toast('Nome salvo.'); },
+    async email(f) {
+      await confere(f.atual);
+      user = certo(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: AQUI })).user;
+      close();
+      toast(user.email.toLowerCase() === f.email.toLowerCase() ? 'E-mail alterado.' : 'Enviamos links de confirmação. O e-mail só muda depois que você tocar neles.');
+    },
+    async senha(f) {
+      await confere(f.atual2);
+      certo(await sb.auth.updateUser({ password: f.senha, current_password: f.atual2 }));
+      await sb.auth.signOut({ scope: 'others' });
+      close(); toast('Senha alterada.');
+    },
+  };
+  document.addEventListener('submit', async e => {
+    const form = e.target, acao = ENVIA[form.dataset.c];
+    if (!acao) return;
+    e.preventDefault();
+    const botao = form.querySelector('button.p'), er = form.querySelector('[data-er]'), f = Object.fromEntries(new FormData(form));
+    for (const k of ['email', 'nome']) if (f[k]) f[k] = f[k].trim();
+    er.hidden = true; botao.disabled = true; botao.setAttribute('aria-busy', 'true');
+    try { await acao(f); } catch (x) { er.textContent = x?.code === 'invalid_credentials' && uid ? 'A senha atual não confere.' : texto(x); er.hidden = false; }
+    botao.disabled = false; botao.removeAttribute('aria-busy');
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ir]');
+    if (!b) return;
+    if (b.dataset.ir === 'denovo') inicio(); else tela(b.dataset.ir, $('#c-email')?.value || '');
+  });
+  document.addEventListener('change', e => {
+    if (e.target.matches('[data-ver]')) for (const i of e.target.form.querySelectorAll('[name^=senha],[name^=atual]')) i.type = e.target.checked ? 'text' : 'password';
+  });
+
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  inicio();
+  return { ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail e senha</button><button data-a="sair">Sair da conta</button>` };
+};
