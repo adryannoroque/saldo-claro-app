@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ufrn9SdkRumbjeHkFKWUgf4y4lPcjn2zTjVdjGbBCyQ=' 'sha256-z30AQ274K35aisn5bhX1Vy9oqoy/8FLnEonfr6tDyS4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Saldo Claro</title>
 <meta name="claude:search" content="App de controle financeiro pessoal em português, com lançamento manual de entradas e saídas. A pessoa vê cada mês dentro do ano, cadastra contas fixas, compras parceladas e cartões, define limites por categoria e acompanha metas com gráfico e porcentagem. Topo azul com o saldo e a linha do mês, modo claro e escuro, e menu embaixo. Também chamado de planilha de gastos, orçamento mensal ou finance tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -64,7 +66,7 @@ dialog{border:0;border-radius:18px;padding:0;width:min(540px,calc(100% - 20px));
 [hidden]{display:none!important}
 #toast{position:fixed;inset:auto 12px 84px;margin:auto;max-width:480px;background:var(--btn);color:var(--btnt);border-radius:12px;padding:8px 8px 8px 16px;z-index:9;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #toast button{background:none;color:inherit;border-color:currentColor}
-[data-fora] nav.tabs{display:none}.porta,.porta form{display:grid;gap:16px}.porta{max-width:420px;margin:0 auto}.outros{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.porta h2{font-size:24px;outline:0}#dlg form+form{border-top:1px solid var(--line)}button:disabled{opacity:.6;cursor:default}
+[data-fora] nav.tabs{display:none}.porta,.porta form{display:grid;gap:16px}.porta{max-width:420px;margin:0 auto}.outros{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.porta h2{font-size:24px;outline:0}.botao{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:500;color:inherit;text-decoration:none}.qr{width:176px;height:176px;padding:8px;background:#fff;border-radius:10px;margin:auto}#dlg form+form{border-top:1px solid var(--line)}button:disabled{opacity:.6;cursor:default}
 #linha text{fill:var(--topm);font-size:12px}
 </style>
 </head>
@@ -241,7 +243,7 @@ function commit(ch,msg,undoable=true){
  if(msg)toast(msg,undoable?()=>commit(prev,'Desfeito.',false):null);
  if(!demo){const s=store;fila.push(ch);const fim=()=>{fila=fila.filter(x=>x!==ch)};
   chain=chain.then(()=>s.save(ch)).then(()=>{fim();if(falhou){falhou=false;banner(aviso0)}},async e=>{fim();
-   const cheio=e?.code==='quota_exceeded'||e?.name==='QuotaExceededError',local=s===localStore;
+   const cheio=e?.message==='limite_da_conta'||e?.code==='quota_exceeded'||e?.name==='QuotaExceededError',local=s===localStore;
    toast(e?.pend?'A conexão caiu no meio. Termino de salvar quando ela voltar.':cheio?'Não salvou: o espaço acabou. Baixe uma cópia e apague registros antigos.':local?'Não salvou: este navegador não deixou guardar. A mudança foi desfeita.':'Não salvou. Confira a conexão e tente de novo.');
    if(local){falhou=true;banner('A última mudança não foi salva neste navegador. Baixe uma cópia em Ajustes antes de continuar.')}
    if(!demo)try{await s.reload()}catch{}})}
@@ -260,7 +262,8 @@ function dbStore(db,uid){const col=db.collection('data/users/'+uid);
 const WEB=/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);let conta=null;
 const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
 async function boot(){
- if(WEB){try{await script('vendor/supabase.js');await script('conta.js')}catch{banner('Não consegui abrir o app. Confira a internet e recarregue a página.');return}
+ if(WEB){if(top!==self){banner('Por segurança, o app não abre dentro de outra página. Abra pelo endereço dele.');return}
+  try{await script('vendor/supabase.js');await script('conta.js')}catch{banner('Não consegui abrir o app. Confira a internet e recarregue a página.');return}
   conta=SaldoConta({$,esc,field,banner,toast,open,close,A,receive,depois:f=>chain=chain.then(f).catch(()=>{}),abrir(s,m){store=s;ready=true;banner('');receive(m);if(!demo)migrate()}});return}
  const useLocal=note=>{store=localStore;docs=new Map();let raw=null;
   try{raw=localStorage.getItem(LS)}catch{note='Este navegador não deixa guardar dados. O que você lançar some ao fechar.'}
@@ -599,7 +602,7 @@ const month0=C.month;C.month=(d,ym)=>month0({...d,goals:d.goals.map(g=>({...g,de
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a]?.({...b.dataset})});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.f!=='phrase'&&!draft)return;S[e.target.dataset.f]?.(e.target)});
 document.addEventListener('input',e=>{if(e.target.id==='q'){V.q=e.target.value;$('#txs').innerHTML=txList(C.month(D,V.ym))}else if(e.target.id==='f-rest')$('#jw').hidden=e.target.value!=='next';else if(e.target.closest('#dlg form'))draft?.form==='sal'?syncSal(e.target.name):sync(false,e.target.name)});
-document.addEventListener('change',async e=>{if(e.target.name==='modo'){modo(e.target.value);return}if(e.target.id!=='restore'||demo)return;const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='saldo-claro'||!Array.isArray(j.docs))throw 0;const ok=j.docs.filter(x=>Array.isArray(x)&&clean(x[0],x[1]));if(!ok.length)throw 0;draft={form:'restore',docs:ok,bad:j.docs.length-ok.length};if(!docs.size){A.restoreOk({v:'all'});return}
+document.addEventListener('change',async e=>{if(e.target.name==='modo'){modo(e.target.value);return}if(e.target.id!=='restore'||demo)return;const f=e.target.files[0];if(!f)return;if(f.size>2e7){toast('Este arquivo é grande demais para ser uma cópia do Saldo Claro.');return}try{const j=JSON.parse(await f.text());if(j.app!=='saldo-claro'||!Array.isArray(j.docs))throw 0;const ok=j.docs.filter(x=>Array.isArray(x)&&clean(x[0],x[1]));if(!ok.length)throw 0;draft={form:'restore',docs:ok,bad:j.docs.length-ok.length};if(!docs.size){A.restoreOk({v:'all'});return}
  open('Como restaurar?',`<div class="in"><p>A cópia tem ${ok.length} registros${draft.bad?`, e ${draft.bad} com erro serão ignorados`:''}.</p><button class="p" data-a="restoreOk" data-v="all">Substituir tudo pela cópia</button><p class="sm mut">O app volta a ser como na cópia. O que foi lançado depois sai.</p><button data-a="restoreOk" data-v="join">Juntar com o que já existe</button><p class="sm mut">Mantém o que foi lançado depois. O que existe nos dois lados volta a ser como na cópia.</p></div>`)}catch{toast('Este arquivo não é uma cópia válida do Saldo Claro.')}});
 
 /* mantém tela e rascunho quando sai uma versão nova */

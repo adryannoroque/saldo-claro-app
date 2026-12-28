@@ -6,8 +6,13 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
   const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
   /* Um link nunca troca a conta sozinho: alguém poderia mandar um link que abre a conta dele, e a pessoa lançaria os gastos lá. */
   const sb = supabase.createClient(URL_BANCO, CHAVE, { auth: { detectSessionInUrl: false } });
-  const donoDoLink = () => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(link.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).email || ''; } catch { return ''; } };
-  let uid = null, user = null, pronto = false, ultimo = new Map();
+  const leToken = t => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return {}; } };
+  const donoDoLink = () => leToken(link.get('access_token')).email || '';
+  /* Só confere a senha, sem mexer na sessão aberta: entrar de novo derrubaria a verificação em duas etapas. */
+  const fiscal = supabase.createClient(URL_BANCO, CHAVE, { auth: { detectSessionInUrl: false, persistSession: false, autoRefreshToken: false, storageKey: 'saldo-claro-confere' } });
+  const temCodigo = u => (u?.factors || []).some(f => f.status === 'verified');
+  const faltaCodigo = s => temCodigo(s.user) && leToken(s.access_token).aal !== 'aal2';
+  let recuperada = null, fator = null, uid = null, user = null, pronto = false, ultimo = new Map();
 
   /* ---------- mensagens ---------- */
   const semRede = e => e?.name === 'AuthRetryableFetchError' || /fetch|network/i.test(e?.message || '');
@@ -20,25 +25,33 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     same_password: 'A senha nova é igual à atual.',
     email_address_invalid: 'Confira o e-mail digitado.',
     validation_failed: 'Confira o e-mail digitado.',
+    mfa_verification_failed: 'Código incorreto. Digite o que aparece agora no app autenticador. Se continuar, confira se a hora do celular está no automático.',
+    mfa_challenge_expired: 'O código venceu. Digite o que aparece agora.',
+    falta_codigo: 'Digite também o código do app autenticador.',
     signup_disabled: 'A criação de contas está fechada.',
     email_address_not_authorized: 'O app ainda não consegue enviar mensagens para este e-mail. Avise quem cuida do app.',
     over_email_send_rate_limit: 'Muitos e-mails enviados. Espere uma hora e tente de novo.',
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
   };
   const texto = e => semRede(e) ? 'Sem conexão. Confira a internet e tente de novo.' : ERROS[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';
-  const certo = ({ data, error }) => { if (error) throw error; return data; };
+  /* O banco recusa quem ativou as duas etapas e entrou só com a senha. Com o app aberto, recomeça e pede o código. */
+  const certo = ({ data, error }) => { if (error) { if (pronto && error.message === 'dois_fatores') location.reload(); throw error; } return data; };
 
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
   const email = (v = '') => field('E-mail', `<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none" value="${esc(v)}">`);
   const ver = '<label class="row"><input type="checkbox" data-ver>Mostrar senha</label>';
+  const codigo = '<label class="f">Código de 6 números<input id="c-codigo" name="codigo" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"></label>';
+  const usaCodigo = async (factorId, c) => certo(await sb.auth.mfa.challengeAndVerify({ factorId, code: c.replace(/\D/g, '') }));
+  const meuFator = async () => certo(await sb.auth.mfa.listFactors()).totp[0]?.id;
   const fim = botao => `<p class="neg" data-er role="alert" hidden></p><button class="p">${botao}</button>`;
   const ir = (v, t) => `<button type="button" data-ir="${v}">${t}</button>`;
   const TELAS = {
     entrar: v => ['Entrar', `${email(v)}${senha('senha', 'Senha')}${ver}${fim('Entrar')}`, ir('criar', 'Criar conta') + ir('esqueci', 'Esqueci a senha')],
     criar: v => ['Criar conta', `${field('Seu nome', '<input id="c-nome" name="nome" required maxlength="60" autocomplete="name">')}${email(v)}${senha('senha', 'Senha, com 8 caracteres ou mais', 'nova')}${ver}${fim('Criar conta')}`, ir('entrar', 'Já tenho conta')],
     esqueci: v => ['Esqueci a senha', `<p>Enviamos um link para você escolher uma senha nova.</p>${email(v)}${fim('Enviar link')}`, ir('entrar', 'Voltar')],
-    nova: v => ['Escolha uma senha nova', `<p>Conta: <b style="overflow-wrap:anywhere">${esc(v)}</b></p><p class="mut">Se este não é o seu e-mail, feche esta página.</p>${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}${fim('Salvar senha')}`, ''],
+    nova: v => ['Escolha uma senha nova', `<p>Conta: <b style="overflow-wrap:anywhere">${esc(v)}</b></p><p class="mut">Se este não é o seu e-mail, feche esta página.</p>${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}<div data-codigo hidden></div>${ver}${fim('Salvar senha')}`, ''],
+    codigo: () => ['Digite o código', `<p>Abra o app autenticador e copie o código do Saldo Claro.</p>${codigo}${fim('Entrar')}<p class="sm mut">Perdeu o app autenticador? Cadastre de novo com a chave que você guardou ao ativar.</p>`, ir('sair', 'Sair desta conta')],
   };
   function tela(nome, v = '', aviso = '') {
     const [titulo, campos, outros] = TELAS[nome](v);
@@ -69,10 +82,11 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     async reload() { receive(new Map(ultimo)); ultimo = await busca(); receive(new Map(ultimo)); },
   };
   async function entrar(sessao) {
+    if (faltaCodigo(sessao)) { tela('codigo'); return; }
     user = sessao.user; uid = user.id;
     delete document.body.dataset.fora;
     $('#main').innerHTML = '<p class="mut">Abrindo seus dados…</p>';
-    try { ultimo = await busca(); } catch { semDados(); return; }
+    try { ultimo = await busca(); } catch (e) { if (e?.message === 'dois_fatores') { uid = null; tela('codigo'); } else semDados(); return; }
     pronto = true;
     abrir(store, new Map(ultimo));
   }
@@ -100,14 +114,27 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
   A.conta = () => open('Minha conta', `
     <form data-c="nome"><h3>Nome</h3>${field('Como quer ser chamado', `<input id="c-nome" name="nome" required maxlength="60" autocomplete="name" value="${esc(nome())}">`)}${fim('Salvar nome')}</form>
     <form data-c="email"><h3>E-mail</h3><p class="mut">Hoje: ${esc(user.email)}</p>${field('E-mail novo', '<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none">')}${senha('atual', 'Sua senha')}${fim('Trocar e-mail')}</form>
-    <form data-c="senha"><h3>Senha</h3><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual2', 'Senha atual')}${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}<p class="sm mut">Os outros aparelhos vão precisar entrar de novo.</p>${fim('Trocar senha')}</form>`);
+    <form data-c="senha"><h3>Senha</h3><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual2', 'Senha atual')}${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}<p class="sm mut">Os outros aparelhos vão precisar entrar de novo.</p>${fim('Trocar senha')}</form>
+    <form data-c="${temCodigo(user) ? 'desativar' : 'ativar'}"><h3>Verificação em duas etapas</h3>${temCodigo(user)
+      ? `<p class="ok">Ativada</p><p class="mut">Para desativar, confirme a senha e o código.</p>${senha('atual3', 'Sua senha')}${codigo}${fim('Desativar')}`
+      : `<p class="mut">Além da senha, o app pede um código do app autenticador, como o Google Authenticator. Instale um antes de começar.</p>${senha('atual3', 'Sua senha')}${fim('Ativar')}`}</form>`);
+  function telaAtivar(t) {
+    fator = t.id;
+    open('Ativar duas etapas', `<form data-c="confirmar">
+      <h3>1. Cadastre no app autenticador</h3><p>Se ele está neste aparelho, toque no botão. Se está em outro, leia o desenho com a câmera dele.</p>
+      <a class="botao" href="${esc(t.totp.uri)}">Abrir no app autenticador</a><img class="qr" alt="Código QR para o app autenticador" src="data:image/svg+xml,${encodeURIComponent(t.totp.qr_code.slice(t.totp.qr_code.indexOf(',') + 1))}">
+      <h3>2. Guarde esta chave</h3><p>Se perder o celular, só ela coloca o código de volta. Guarde fora dele, em papel ou no gerenciador de senhas.</p>
+      <p class="hint num" id="c-chave" style="white-space:normal;overflow-wrap:anywhere">${esc(t.totp.secret)}</p><button type="button" data-copia>Copiar chave</button>
+      <label class="row"><input type="checkbox" required>Já guardei a chave</label>
+      <h3>3. Digite o código que apareceu</h3>${codigo}${fim('Ativar')}</form>`);
+  }
   A.sair = async () => {
     await depois(() => {});
     const { error } = await sb.auth.signOut({ scope: 'local' });
-    if (error) toast(texto(error));
+    if (error) toast(texto(error)); else if (!uid) tela('entrar');
   };
 
-  const confere = async password => certo(await sb.auth.signInWithPassword({ email: user.email, password }));
+  const confere = async password => { certo(await fiscal.auth.signInWithPassword({ email: user.email, password })); await fiscal.auth.signOut({ scope: 'local' }); };
   const ENVIA = {
     async entrar(f) { await entrar(certo(await sb.auth.signInWithPassword({ email: f.email, password: f.senha })).session); },
     async criar(f) {
@@ -120,11 +147,40 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
       tela('entrar', f.email, 'Se existe conta com este e-mail, o link está a caminho. Olhe também o spam.');
     },
     async nova(f) {
-      certo(await sb.auth.setSession({ access_token: link.get('access_token'), refresh_token: link.get('refresh_token') }));
+      recuperada ||= certo(await sb.auth.setSession({ access_token: link.get('access_token'), refresh_token: link.get('refresh_token') })).session;
+      if (faltaCodigo(recuperada)) {
+        const caixa = $('[data-codigo]');
+        if (caixa.hidden) { caixa.innerHTML = codigo; caixa.hidden = false; throw { code: 'falta_codigo' }; }
+        await usaCodigo(await meuFator(), f.codigo);
+        recuperada = certo(await sb.auth.getSession()).session;
+      }
       certo(await sb.auth.updateUser({ password: f.senha }));
       await sb.auth.signOut({ scope: 'others' });
       await entrar(certo(await sb.auth.getSession()).session);
       toast('Senha nova salva.');
+    },
+    async codigo(f) {
+      await usaCodigo(await meuFator(), f.codigo);
+      await entrar(certo(await sb.auth.getSession()).session);
+    },
+    async ativar(f) {
+      await confere(f.atual3);
+      for (const x of certo(await sb.auth.mfa.listFactors()).all) if (x.status !== 'verified') certo(await sb.auth.mfa.unenroll({ factorId: x.id }));
+      telaAtivar(certo(await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Autenticador', issuer: 'Saldo Claro' })));
+    },
+    async confirmar(f) {
+      await usaCodigo(fator, f.codigo);
+      user = certo(await sb.auth.getUser()).user;
+      close(); toast('Duas etapas ativadas. Os outros aparelhos vão precisar entrar de novo.');
+    },
+    async desativar(f) {
+      await confere(f.atual3);
+      const id = await meuFator();
+      await usaCodigo(id, f.codigo);
+      certo(await sb.auth.mfa.unenroll({ factorId: id }));
+      certo(await sb.auth.refreshSession());
+      user = certo(await sb.auth.getUser()).user;
+      close(); toast('Duas etapas desativadas.');
     },
     async nome(f) { user = certo(await sb.auth.updateUser({ data: { nome: f.nome } })).user; close(); toast('Nome salvo.'); },
     async email(f) {
@@ -151,9 +207,10 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     botao.disabled = false; botao.removeAttribute('aria-busy');
   });
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-copia]')) { navigator.clipboard.writeText($('#c-chave').textContent).then(() => toast('Chave copiada. Guarde em um lugar seguro.'), () => toast('Não consegui copiar. Anote a chave.')); return; }
     const b = e.target.closest('[data-ir]');
     if (!b) return;
-    if (b.dataset.ir === 'denovo') inicio(); else tela(b.dataset.ir, $('#c-email')?.value || '');
+    if (b.dataset.ir === 'denovo') inicio(); else if (b.dataset.ir === 'sair') A.sair(); else tela(b.dataset.ir, $('#c-email')?.value || '');
   });
   document.addEventListener('change', e => {
     if (e.target.matches('[data-ver]')) for (const i of e.target.form.querySelectorAll('[name^=senha],[name^=atual]')) i.type = e.target.checked ? 'text' : 'password';
@@ -161,5 +218,5 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
 
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   inicio();
-  return { ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail e senha</button><button data-a="sair">Sair da conta</button>` };
+  return { ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
 };
