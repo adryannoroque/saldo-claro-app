@@ -4,7 +4,9 @@
 self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receive, depois }) => {
   const URL_BANCO = 'https://lvjzvahzruxuvbmxdksl.supabase.co', CHAVE = 'sb_publishable_bRC2L94XmlZiydYOmC0E4Q_1r2CtxYm';
   const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
-  const sb = supabase.createClient(URL_BANCO, CHAVE);
+  /* Um link nunca troca a conta sozinho: alguém poderia mandar um link que abre a conta dele, e a pessoa lançaria os gastos lá. */
+  const sb = supabase.createClient(URL_BANCO, CHAVE, { auth: { detectSessionInUrl: false } });
+  const donoDoLink = () => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(link.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))).email || ''; } catch { return ''; } };
   let uid = null, user = null, pronto = false, ultimo = new Map();
 
   /* ---------- mensagens ---------- */
@@ -36,7 +38,7 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     entrar: v => ['Entrar', `${email(v)}${senha('senha', 'Senha')}${ver}${fim('Entrar')}`, ir('criar', 'Criar conta') + ir('esqueci', 'Esqueci a senha')],
     criar: v => ['Criar conta', `${field('Seu nome', '<input id="c-nome" name="nome" required maxlength="60" autocomplete="name">')}${email(v)}${senha('senha', 'Senha, com 8 caracteres ou mais', 'nova')}${ver}${fim('Criar conta')}`, ir('entrar', 'Já tenho conta')],
     esqueci: v => ['Esqueci a senha', `<p>Enviamos um link para você escolher uma senha nova.</p>${email(v)}${fim('Enviar link')}`, ir('entrar', 'Voltar')],
-    nova: () => ['Escolha uma senha nova', `${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}${fim('Salvar senha')}`, ''],
+    nova: v => ['Escolha uma senha nova', `<p>Conta: <b style="overflow-wrap:anywhere">${esc(v)}</b></p><p class="mut">Se este não é o seu e-mail, feche esta página.</p>${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}${fim('Salvar senha')}`, ''],
   };
   function tela(nome, v = '', aviso = '') {
     const [titulo, campos, outros] = TELAS[nome](v);
@@ -80,14 +82,14 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
   addEventListener('online', () => pronto ? atualiza() : uid && inicio());
 
   async function inicio() {
-    const { data, error } = await sb.auth.getSession(), s = data?.session;
     if (location.hash) history.replaceState(null, '', AQUI);
+    if (link.get('type') === 'recovery' && donoDoLink()) { tela('nova', donoDoLink()); return; }
+    const { data, error } = await sb.auth.getSession(), s = data?.session;
     if (!s && semRede(error)) { semDados(); return; }
     if (link.get('error_code')) { tela('entrar', '', 'Este link venceu ou já foi usado. Peça outro, se precisar.'); return; }
-    if (!s) { tela('entrar', '', link.get('message') ? 'Primeiro link confirmado. Falta tocar no link enviado ao outro e-mail.' : ''); return; }
-    if (link.get('type') === 'recovery') { tela('nova'); return; }
+    if (!s) { tela('entrar', '', link.get('message') ? 'Primeiro link confirmado. Falta tocar no link enviado ao outro e-mail.' : link.get('access_token') ? 'E-mail confirmado. Agora entre com sua senha.' : ''); return; }
     await entrar(s);
-    if (link.get('type') === 'email_change') toast('E-mail alterado.');
+    if (link.get('type') === 'email_change') toast('E-mail confirmado.');
   }
 
   /* Saiu ou trocou de conta em outra aba: recomeça, para nunca misturar dados de duas pessoas. */
@@ -118,6 +120,7 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
       tela('entrar', f.email, 'Se existe conta com este e-mail, o link está a caminho. Olhe também o spam.');
     },
     async nova(f) {
+      certo(await sb.auth.setSession({ access_token: link.get('access_token'), refresh_token: link.get('refresh_token') }));
       certo(await sb.auth.updateUser({ password: f.senha }));
       await sb.auth.signOut({ scope: 'others' });
       await entrar(certo(await sb.auth.getSession()).session);
