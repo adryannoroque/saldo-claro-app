@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FM5ZdxE03qFQ7KwpDUMuEvnxIBJGaeHJ2E2vJvjty5g=' 'sha256-QngGxlCBiBOAeoDLElZerhJI2hM9QSnDW/zTwol8jFw='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OTw85gl1Nc43Qcd+GVWxkncOorZ/HJ39Zu3cLPOjM=' 'sha256-XsGqf2Rr4cNEz2AjpZhHNZZdXVStzZxD+FCa0iyQ6DY='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Saldo Claro</title>
 <meta name="claude:search" content="App de controle financeiro pessoal em português, com lançamento manual de entradas e saídas. A pessoa vê cada mês dentro do ano, cadastra contas fixas, compras parceladas e cartões, define limites por categoria e acompanha metas com gráfico e porcentagem. Topo azul com o saldo e a linha do mês, modo claro e escuro, e menu embaixo. Também chamado de planilha de gastos, orçamento mensal ou finance tracker.">
@@ -81,8 +81,9 @@ dialog{border:0;border-radius:18px;padding:0;width:min(540px,calc(100% - 20px));
 /* ---------- volume: tudo o que soma vira sólido, com a luz vindo do alto à esquerda ---------- */
 button.p{box-shadow:0 3px 0 color-mix(in srgb,var(--btn),#000 32%);transition:transform .08s,box-shadow .08s}button.p:active{opacity:1;transform:translateY(3px);box-shadow:0 0 0 color-mix(in srgb,var(--btn),#000 32%)}
 main>.sobe{box-shadow:0 14px 30px -14px #0a164a40}
-#linha .foi path:nth-child(1){fill:#07144a66}#linha .foi path:nth-child(2){fill:var(--topt)}#linha .foi path:nth-child(3){fill:url(#g0)}#linha .vem path:nth-child(1){fill:#07144a4d}#linha .vem path:nth-child(2){fill:var(--prev)}#linha .vem path:nth-child(3){fill:var(--prev);fill-opacity:.24}
-#linha{touch-action:pan-y;cursor:crosshair}
+#linha path{fill:none}#linha .area{fill:url(#g0)}#linha .chao,#linha .lado,#linha .face,#linha .luz{stroke-width:6;stroke-linejoin:round;stroke-linecap:round}#linha .chao{stroke:#07144a;opacity:.3}#linha .luz{stroke:#fff;stroke-width:1.5}
+#linha .foi .face{stroke:light-dark(#e3eaff,#dfe5f7)}#linha .foi .lado{stroke:light-dark(#7f9bea,#6d80b8)}#linha .vem .face{stroke:var(--prev)}#linha .vem .lado{stroke:#b07c00}#linha .vem .luz{opacity:.75}
+#dia{min-height:42px}#linha{touch-action:pan-y;cursor:crosshair}
 .anel svg{transform:none}
 .palco{perspective:1000px;max-width:400px;padding-bottom:12px}
 .palco .plate{position:relative;transform-style:preserve-3d;transform:rotateX(calc(7deg + var(--rx,0deg))) rotateY(calc(-9deg + var(--ry,0deg)));transition:transform .25s ease-out;box-shadow:inset 0 0 0 1px #ffffff3d,1px 1px 0 color-mix(in srgb,var(--k),#000 22%),2px 2px 0 color-mix(in srgb,var(--k),#000 28%),3px 3px 0 color-mix(in srgb,var(--k),#000 34%),4px 4px 0 color-mix(in srgb,var(--k),#000 40%),var(--sombra,14px 22px 30px -10px #0a0f2280)}
@@ -98,8 +99,8 @@ main>.sobe{box-shadow:0 14px 30px -14px #0a164a40}
 .pilha .chao{position:absolute;left:-120px;top:-120px;width:240px;height:240px;transform:rotateX(90deg);background:radial-gradient(closest-side,#0a164a4d,#0a164a00)}
 .pilha[data-foco] .laje:not(.on) i{opacity:.25}.pilha .laje.on{translate:0 -6px}
 .legenda{text-align:center;min-height:21px;margin-bottom:12px}
-@media(prefers-reduced-motion:no-preference){[data-chega] main>*{animation:assenta .45s cubic-bezier(.2,.8,.2,1) both}[data-chega] main>:nth-child(2){animation-delay:.05s}[data-chega] main>:nth-child(n+3){animation-delay:.1s}[data-chega] header .big{animation:vira .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}[data-chega] .laje{animation:cai .6s cubic-bezier(.3,1.25,.5,1) both;animation-delay:calc(var(--i)*90ms + .1s)}[data-chega] .solido{animation:cresce .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*22ms);transform-origin:0 var(--base)}}
-@keyframes assenta{from{transform:translateY(18px);opacity:0}}@keyframes vira{from{transform:perspective(500px) rotateX(-80deg);opacity:0}}@keyframes cai{from{translate:0 -170px}}@keyframes cresce{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:no-preference){[data-chega] main>*{animation:assenta .45s cubic-bezier(.2,.8,.2,1) both}[data-chega] main>:nth-child(2){animation-delay:.05s}[data-chega] main>:nth-child(n+3){animation-delay:.1s}[data-chega] header .big{animation:vira .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}[data-chega] #linha .foi,[data-chega] #linha .vem{animation:corre .7s cubic-bezier(.3,.7,.3,1) both}[data-chega] #linha .vem{animation-delay:.25s}[data-chega] .laje{animation:cai .6s cubic-bezier(.3,1.25,.5,1) both;animation-delay:calc(var(--i)*90ms + .1s)}[data-chega] .solido{animation:cresce .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*22ms);transform-origin:0 var(--base)}}
+@keyframes assenta{from{transform:translateY(18px);opacity:0}}@keyframes vira{from{transform:perspective(500px) rotateX(-80deg);opacity:0}}@keyframes corre{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px -20px -20px -20px)}}@keyframes cai{from{translate:0 -170px}}@keyframes cresce{from{transform:scaleY(0)}}
 @media(forced-colors:active){.pilha,.pilha+.legenda{display:none}}
 </style>
 </head>
@@ -183,19 +184,20 @@ function neutral(a,b,at,cards,acc){const w=x=>acc===undefined||x.c===acc?x.cents
 function lastMonth(D,it,ym){let e=addM(ym,-1);for(const o of[it.paid,it.got])for(const m in o||{})if(o[m]&&m>e&&occ(it,m,D.cards))e=m;
  if(it.card&&D.cards[it.card]?.pays?.[ym]?.length&&ym>e)e=ym;return e}
 /* O que ainda falta entrar e sair até o fim deste mês, com o que ficou de meses anteriores. Atrasado conta como hoje. */
-function ahead(D,today){const ym=today.slice(0,7),m=month(D,ym),l=[],add=(k,date,cents)=>{if(cents)l.push({k,date:date>today?date:today,cents})};
- for(const o of m.list)if(!o.it.card&&!o.paid)o.it.type==='in'?add('in',o.date,o.cents):add('out',o.date,-o.full);
- for(const v of Object.values(m.inv))add('out',v.date,-v.rest);
+function ahead(D,today,ate=today.slice(0,7)){const l=[],add=(k,date,cents)=>{if(cents)l.push({k,date:date>today?date:today,cents})};
+ for(let ym=today.slice(0,7);ym<=ate;ym=addM(ym,1)){const m=month(D,ym);for(const o of m.list)if(!o.it.card&&!o.paid)o.it.type==='in'?add('in',o.date,o.cents):add('out',o.date,-o.full);
+  for(const v of Object.values(m.inv))add('out',v.date,-v.rest)}
  for(const x of overdue(D,today,'in'))add('in',x.date,x.cents);for(const x of overdue(D,today))add('out',x.date,-x.cents);
- for(const o of owed(D,ym).open)if(!o.got)add('back',o.card?onDay(o.ym,o.card.due):o.date,o.other);
+ for(const o of owed(D,ate).open)if(!o.got)add('back',o.card?onDay(o.ym,o.card.due):o.date,o.other);
  return l.sort((a,b)=>a.date.localeCompare(b.date))}
-/* Saldo dia a dia neste mês. Antes do dia em que o saldo foi informado não há linha: o app não sabe quanto havia. */
-function track(D,today,bal){const ym=today.slice(0,7),at=[ym+'-01',D.cfg.bal.at].sort()[1],from=at<today?at:today,by=l=>{const r={};for(const x of l)r[x.date]=(r[x.date]||0)+x.cents;return Object.entries(r).sort(([a],[b])=>a.localeCompare(b))},mv=[];
+/* Com 'mais', a previsão segue até o fim do mês seguinte: os dias dele continuam a contagem (dia 1 de janeiro = 32). 'end' é sempre o fim deste mês.
+   Saldo dia a dia neste mês. Antes do dia em que o saldo foi informado não há linha: o app não sabe quanto havia. */
+function track(D,today,bal,mais){const ym=today.slice(0,7),at=[ym+'-01',D.cfg.bal.at].sort()[1],from=at<today?at:today,by=l=>{const r={};for(const x of l)r[x.date]=(r[x.date]||0)+x.cents;return Object.entries(r).sort(([a],[b])=>a.localeCompare(b))},mv=[];
  const put=(date,cents,name)=>{const d=date<today?date:today;if(d>from)mv.push({date:d,cents,name})};
  for(const x of flow(D))if(!x.tr)put(x.date,x.cents,x.name);
  let v=bal-mv.reduce((s,x)=>s+x.cents,0);const past=[[day(from),v]],next=[[day(today),bal]];for(const[d,c]of by(mv))past.push([day(d),v+=c]);
- v=bal;for(const[d,c]of by(ahead(D,today)))next.push([day(d),v+=c]);
- return{past,next,end:v,last:dim(ym),peak:mv.filter(x=>x.cents>0).sort((a,b)=>b.cents-a.cents)[0]}}
+ v=bal;let end=bal;const mes=dim(ym),px=addM(ym,1);for(const[d,c]of by(ahead(D,today,mais?px:ym))){v+=c;if(d<px)end=v;next.push([day(d)+(d<px?0:mes),v])}
+ return{past,next,end,fim:v,mes,last:mais?mes+dim(px):mes,peak:mv.filter(x=>x.cents>0).sort((a,b)=>b.cents-a.cents)[0]}}
 function month(D,ym){const r={ym,list:[],inc:0,out:0,incOk:0,outOk:0,saved:0,others:0,rollIn:0,rollOut:0,cats:{},inv:{}};
  for(const it of D.tx){const o=occ(it,ym,D.cards);if(!o)continue;r.list.push(o);
   if(it.type==='in'){r.inc+=o.cents;if(o.paid)r.incOk+=o.cents}
@@ -443,7 +445,9 @@ const sum=l=>`<ul class="sum">${l.map(([i,n,v])=>`<li><span><i>${i}</i>${n}</spa
 function topMes(){const cur=V.ym===thisYm(),b=cur?balance():null,m=C.month(D,V.ym);
  return bar1(`<div class="row" style="gap:0;margin-inline-start:-12px"><button class="arr" data-a="ym" data-v="-1" aria-label="Mês anterior">‹</button><h1><button class="mon" data-a="goYear"><span class="longo">${label(V.ym)}</span><span class="curto">${label(V.ym,1)}</span></button></h1><button class="arr" data-a="ym" data-v="1" aria-label="Próximo mês">›</button></div>`)+(!hasData()?'':b===null?`<div style="padding:12px 0 8px">${left(m)}</div>`:`<div class="row sb" style="padding-top:8px"><span class="mut">${extras().length?'Nas contas hoje':'Na conta hoje'}</span><button data-a="bal">Corrigir saldo</button></div><p class="big num${b<0?' neg':''}" id="saldo" style="margin-bottom:12px">${money(b)}</p>${line(b)}`)+(cur?'':'<p style="padding-bottom:8px"><button data-a="now">Voltar ao mês atual</button></p>')}
 const left=m=>`<button class="hero" data-a="explain"><span class="sm mut">Sobra ${V.ym<thisYm()?'do':'prevista no'} mês</span><span class="big num${m.left<0?' neg':''}">${money(m.left)}</span><span class="sm mut">Ver de onde vem</span></button>`;
-const line=b=>{const t=C.track(D,today(),b);return t.past.length+t.next.length>2?`<svg id="linha" height="172" role="img" aria-label="Saldo neste mês: ${money(b)} hoje, ${money(t.end)} previsto para o fim do mês"></svg><p class="sm mut" id="dia">Branco já aconteceu, amarelo é previsão. Passe o dedo para ver cada dia.</p>`:''};
+/* No fim do mês, ou quando não há movimento para mostrar, a previsão segue até o fim do mês seguinte. */
+const trilha=b=>{const t=C.track(D,today(),b);return t.last-t.next[0][0]>10&&t.past.length+t.next.length>2?t:C.track(D,today(),b,true)};
+const line=b=>{const t=trilha(b),px=t.last>t.mes?label(addM(thisYm(),1)).split(' ')[0]:'';return t.past.length+t.next.length>2?`<svg id="linha" height="172" role="img" aria-label="Saldo: ${money(b)} hoje, ${money(t.end)} previsto para o fim do mês${px?` e ${money(t.fim)} para o fim de ${px}`:''}"></svg><p class="sm mut" id="dia">Branco já aconteceu, amarelo é previsão${px?' até o fim de '+px:''}. Passe o dedo para ver cada dia.</p>`:''};
 /* A soma principal da tela: fecha no saldo do fim do mês ou, sem saldo informado, na sobra. */
 function mainSum(m){const b=V.ym===thisYm()?balance():null;if(b===null)return sum([['+','Entradas',m.inc],['−','Saídas',m.out],...(m.saved?[m.saved>0?['−','Guardado em metas',m.saved]:['+','Retirado de metas',-m.saved]]:[]),...(m.rollIn?[['−','Adiado da fatura anterior',m.rollIn]]:[]),...(m.rollOut?[['+','Adiado para a próxima fatura',m.rollOut]]:[]),['=','Sobra',m.left]]);
  const l=C.ahead(D,today()),t=k=>l.filter(x=>x.k===k).reduce((s,x)=>s+x.cents,0),w=t('back');return sum([['',extras().length?'Nas contas hoje':'Na conta hoje',b],['+','Falta receber',t('in')],...(w?[['+','Falta te devolverem',w]]:[]),['−','Falta pagar',-t('out')],['=','No fim do mês',b+t('in')+w+t('out')]])}
@@ -566,8 +570,12 @@ const nice=v=>{const p=10**Math.floor(Math.log10(Math.max(v,1)));return[1,2,2.5,
 const solido=(x,w,y,base,dx,dy,cor,i)=>{const t=Math.min(y,base),b=Math.max(y,base);if(w<.5||b-t<.5)return'';const f=(d,mix)=>`<path d="${d}" style="fill:color-mix(in srgb,var(--${cor}),${mix})"/>`;
  return`<g class="solido" style="--i:${i};--base:${base}px">${f(`M${x+w} ${t}l${dx} ${-dy}V${b-dy}L${x+w} ${b}z`,'#000 34%')}${f(`M${x} ${t}l${dx} ${-dy}h${w}l${-dx} ${dy}z`,'#fff 42%')}${f(`M${x} ${t}h${w}V${b}h${-w}z`,'#fff 0%')}</g>`};
 const axis=(w,h,top,L,B)=>[0,.5,1].map(k=>{const y=h-B-(h-B-12)*k;return`<line x1="${L}" x2="${w}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end">${short(top*k)}</text>`}).join('');
-function drawLine(){const e=$("#linha"),w=e?.clientWidth;if(!w)return;const t=C.track(D,today(),balance()),h=172,B=24,dx=10,dy=8,all=[...t.past,...t.next].map(p=>p[1]),lo=Math.min(0,...all),hi=Math.max(1,...all),X=d=>4+(d-1)/(t.last-1)*(w-dx-8),Y=v=>h-B-(v-lo)/(hi-lo)*(h-B-34),z=Y(0),degraus=(l,fim,c)=>l.map(([d,v],i)=>{const a=X(d),b=l[i+1]?X(l[i+1][0]):fim,y=Y(v),s=Math.min(y,z),r=Math.max(y,z);return b-a<.5?'':`<g class="solido ${c}" style="--i:${d};--base:${z}px"><path d="M${b} ${s}l${dx} ${-dy}V${r-dy}L${b} ${r}z"/><path d="M${a} ${s}l${dx} ${-dy}H${b+dx}l${-dx} ${dy}z"/><path d="M${a} ${s}H${b}V${r}H${a}z"/></g>`}).join(''),[n,b]=t.next[0],x=X(n),pk=t.peak&&t.past.find(p=>p[0]===C.day(t.peak.date)&&p[1]===hi);
- e.no={X,Y,h,z,t,n};e.innerHTML=`<defs><linearGradient id="g0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient></defs><path d="M0 ${z}H${w}" stroke="var(--topl)"/>${degraus(t.past,x,'foi')}${degraus(t.next,X(t.last),'vem')}<g id="mira"></g><circle cx="${x+dx/2}" cy="${Y(b)-dy/2}" r="5" fill="var(--prev)" stroke="var(--top)" stroke-width="2"/>${[1,10,20,t.last].filter(d=>Math.abs(X(d)-x)>34).map(d=>`<text x="${X(d)}" y="${h-6}" text-anchor="${d===1?'start':d===t.last?'end':'middle'}">${d}</text>`).join('')}<text x="${Math.max(16,Math.min(w-16,x))}" y="${h-6}" text-anchor="middle" style="fill:var(--topt)">hoje</text>${pk?`<text x="${Math.min(X(pk[0]),w-150)}" y="14">${esc(t.peak.name.slice(0,18))}, dia ${pk[0]}</text>`:''}`}
+/* Linha com espessura: a mesma curva repetida para baixo e à direita, mais escura, e a face clara por cima. Em cada dia ela passa no valor exato; a curva é só o caminho de um dia para o outro. */
+function drawLine(){const e=$("#linha"),w=e?.clientWidth;if(!w)return;const t=trilha(balance()),h=172,B=30,ini=t.past[0]?.[0]??t.next[0][0],all=[...t.past,...t.next].map(p=>p[1]),lo=Math.min(0,...all),hi=Math.max(1,...all),X=d=>8+(d-ini)/(t.last-ini||1)*(w-22),Y=v=>h-B-(v-lo)/(hi-lo)*(h-B-32),z=Y(0),[n,b]=t.next[0],x=X(n),pk=t.peak&&t.past.find(p=>p[0]===C.day(t.peak.date)&&p[1]===hi),umDia=X(ini+1)-X(ini);
+ const curva=(l,fim)=>{let q=`M${X(l[0][0])} ${Y(l[0][1])}`,y=Y(l[0][1]),u=X(l[0][0]);for(const[d,v]of l.slice(1)){const a=Math.max(u,X(d)-umDia),m=(a+X(d))/2;q+=`H${a}C${m} ${y} ${m} ${Y(v)} ${X(d)} ${Y(v)}`;y=Y(v);u=X(d)}return q+`H${fim}`};
+ const fita=(l,fim,c)=>{if(!l.length||fim-X(l[0][0])<.5)return'';const q=curva(l,fim),em=(k,m,cl)=>`<path class="${cl}" d="${q}" transform="translate(${k} ${m})"/>`;return`<g class="${c}"><path class="area" d="${q}V${z}H${X(l[0][0])}Z"/>${em(9,15,'chao')}${[6,5,4,3,2,1].map(k=>em(k*.6,k*.9,'lado')).join('')}${em(0,0,'face')}${em(-.6,-1.3,'luz')}</g>`};
+ const marca=d=>d>t.mes?`${C.pad(d-t.mes)}/${addM(thisYm(),1).slice(5)}`:d,nx=t.last>t.mes?[t.mes+10,t.mes+20,t.last]:[t.last];
+ e.no={X,Y,h,z,t,n,ini};e.innerHTML=`<defs><linearGradient id="g0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="g1" cx=".35" cy=".3" r=".75"><stop stop-color="#fff"/><stop offset=".35" stop-color="var(--prev)"/><stop offset="1" stop-color="#b98500"/></radialGradient></defs><path d="M0 ${z}H${w}" stroke="var(--topl)"/>${fita(t.past,x,'foi')}${fita(t.next,X(t.last),'vem')}<g id="mira"></g><circle cx="${x+3}" cy="${Y(b)+5}" r="8" fill="#07144a66"/><circle cx="${x}" cy="${Y(b)}" r="8" fill="url(#g1)"/>${[1,10,20,...nx].filter(d=>d>=ini&&Math.abs(X(d)-x)>38).map(d=>`<text x="${d===t.last?w:X(d)}" y="${h-6}" text-anchor="${d===ini?'start':d===t.last?'end':'middle'}">${marca(d)}</text>`).join('')}<text x="${Math.max(16,Math.min(w-16,x))}" y="${h-6}" text-anchor="middle" style="fill:var(--topt)">hoje</text>${pk?`<text x="${Math.min(X(pk[0]),w-150)}" y="14">${esc(t.peak.name.slice(0,18))}, dia ${pk[0]}</text>`:''}`}
 function draw(){tapado(desenha)}
 function desenha(){drawLine();const y=$('#yc');if(y&&y.clientWidth){const w=y.clientWidth,h=220,L=50,B=24,ms=yearData(V.yr),top=nice(Math.max(...ms.map(m=>Math.max(m.inc,m.out)),100)),sw=(w-L)/12,bw=Math.min(16,(sw-7)/2),pz=Math.min(8,bw*.6),H=v=>(h-B-12)*v/top;
   y.innerHTML=axis(w,h,top,L,B)+ms.map((m,i)=>{const x=L+sw*i+sw/2,b=(v,x,c)=>solido(x,bw,h-B-H(v),h-B,pz,pz*.7,c,i);
@@ -589,8 +597,8 @@ document.addEventListener('pointermove',e=>{const p=e.pointerType==='mouse'&&e.t
 document.addEventListener('pointerout',e=>{const p=e.target.closest?.('.palco');if(p&&!p.contains(e.relatedTarget))inclina(0,0,p.firstElementChild)});
 let arrasta=null;document.addEventListener('pointerdown',e=>{const p=e.target.closest?.('.pilha'),g=e.target.closest?.('#linha');if(p)arrasta={e:p,x:e.clientX,n:0,k:e.target.closest('.laje')};if(g?.no)olhaDia(g,e.clientX)});
 for(const t of['pointerup','pointercancel'])document.addEventListener(t,()=>{const a=arrasta;arrasta=null;if(t!=='pointerup'||!a||a.n>6)return;const k=a.k?.dataset.k||'';foco=k===foco?'':k;for(const l of a.e.querySelectorAll('.laje'))l.classList.toggle('on',l.dataset.k===foco);if(foco)a.e.dataset.foco=foco;else delete a.e.dataset.foco;$('#leg').textContent=foco?a.k.dataset.n:'Gire com o dedo e toque em uma camada'});
-function olhaDia(e,cx){tapado(()=>{const{X,Y,z,t,n}=e.no,x=cx-e.getBoundingClientRect().left,ini=t.past[0]?.[0]??n;let d=ini;for(let k=ini;k<=t.last;k++)if(Math.abs(X(k)-x)<Math.abs(X(d)-x))d=k;
- const v=(d<n?t.past:t.next).filter(p=>p[0]<=d).pop()?.[1];if(v===undefined)return;$('#mira').innerHTML=`<path d="M${X(d)} 20V${z}" stroke="var(--topt)" stroke-width="1.5"/><circle cx="${X(d)}" cy="${Y(v)}" r="4" fill="var(--topt)"/>`;$('#dia').textContent=`Dia ${d}: ${money(v)}${d>n?', previsto':''}`})}
+function olhaDia(e,cx){tapado(()=>{const{X,Y,z,t,n,ini}=e.no,x=cx-e.getBoundingClientRect().left;let d=ini;for(let k=ini;k<=t.last;k++)if(Math.abs(X(k)-x)<Math.abs(X(d)-x))d=k;
+ const v=(d<n?t.past:t.next).filter(p=>p[0]<=d).pop()?.[1];if(v===undefined)return;$('#mira').innerHTML=`<path d="M${X(d)} 20V${z}" stroke="var(--topt)" stroke-width="1.5"/><circle cx="${X(d)}" cy="${Y(v)}" r="4" fill="var(--topt)"/>`;$('#dia').textContent=`Dia ${d>t.mes?d-t.mes+' de '+label(addM(thisYm(),1)).split(' ')[0]:d}: ${money(v)}${d>n?', previsto':''}`})}
 let lw=0;const ro=new ResizeObserver(()=>{const w=$('#main').clientWidth;if(w!==lw){lw=w;draw()}});ro.observe($('#main'));
 
 /* ---------- formulários ---------- */
