@@ -1,7 +1,7 @@
 /* Conta e dados na internet (Supabase). Só é carregado quando o app abre pelo endereço na web.
    A chave abaixo é pública por natureza: quem protege os dados são as regras do banco (supabase/migrations). */
 'use strict';
-self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receive, depois }) => {
+self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receive, depois, ligou }) => {
   const URL_BANCO = 'https://lvjzvahzruxuvbmxdksl.supabase.co', CHAVE = 'sb_publishable_bRC2L94XmlZiydYOmC0E4Q_1r2CtxYm';
   const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
   /* Um link nunca troca a conta sozinho: alguém poderia mandar um link que abre a conta dele, e a pessoa lançaria os gastos lá. */
@@ -15,7 +15,7 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
   let recuperada = null, fator = null, uid = null, user = null, pronto = false, ultimo = new Map();
 
   /* ---------- mensagens ---------- */
-  const semRede = e => e?.name === 'AuthRetryableFetchError' || /fetch|network/i.test(e?.message || '');
+  const semRede = e => e?.name === 'AuthRetryableFetchError' || e?.name === 'FunctionsFetchError' || /fetch|network/i.test(e?.message || '');
   const ERROS = {
     invalid_credentials: 'E-mail ou senha não conferem.',
     email_not_confirmed: 'Falta confirmar seu e-mail. Abra a mensagem que enviamos e toque no link.',
@@ -31,11 +31,23 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     signup_disabled: 'A criação de contas está fechada.',
     email_address_not_authorized: 'O app ainda não consegue enviar mensagens para este e-mail. Avise quem cuida do app.',
     over_email_send_rate_limit: 'Muitos e-mails enviados. Espere uma hora e tente de novo.',
+    chave_recusada: 'A Pluggy não aceitou esta chave. Confira o Client ID e o Client Secret em Acesso via API.',
+    conexao_errada: 'A Pluggy não encontrou a conexão. Confira o itemId e se ela aparece como disponível na API.',
+    sem_cartao: 'Esta conexão não tem cartão de crédito. Confira se o cartão foi incluído ao autorizar o banco.',
+    sem_chave: 'A chave da Pluggy não está mais guardada. Ligue de novo em Ajustes.',
+    pluggy_fora: 'A Pluggy não respondeu agora. Tente de novo mais tarde.',
+    pluggy_espera: 'A Pluggy pediu para esperar um pouco. Tente de novo em alguns minutos.',
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
   };
   const texto = e => semRede(e) ? 'Sem conexão. Confira a internet e tente de novo.' : ERROS[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';
   /* O banco recusa quem ativou as duas etapas e entrou só com a senha. Com o app aberto, recomeça e pede o código. */
   const certo = ({ data, error }) => { if (error) { if (pronto && error.message === 'dois_fatores') location.reload(); throw error; } return data; };
+
+  /* ---------- compras do cartão (função "pluggy", no servidor) ---------- */
+  const banco = async (acao, dados) => {
+    const d = certo(await sb.functions.invoke('pluggy', { body: { acao, ...dados } }));
+    return d?.erro ? certo({ error: { code: d.erro, message: d.erro } }) : d;
+  };
 
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
@@ -128,6 +140,12 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
       <label class="row"><input type="checkbox" required>Já guardei a chave</label>
       <h3>3. Digite o código que apareceu</h3>${codigo}${fim('Ativar')}</form>`);
   }
+  A.pluggy = () => open('Ligar com a Pluggy', `<form data-c="pluggy" autocomplete="off">
+      <p>No site <b>passport.pluggy.ai</b>, abra <b>Acesso via API</b>, escolha suas conexões e toque em <b>Criar acesso</b>. Copie os três dados para cá.</p>
+      ${field('Client ID', '<input id="c-cliente" name="cliente" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">')}
+      ${field('Client Secret', '<input id="c-segredo" name="segredo" type="password" required autocomplete="off" maxlength="300">')}
+      ${field('itemId de cada banco, um por linha', '<textarea id="c-itens" name="itens" rows="3" required autocapitalize="none" spellcheck="false"></textarea>')}
+      <p class="hint">A chave só permite ler. Ela fica cifrada no servidor e não aparece de novo no app. Você pode desligar aqui ou no site da Pluggy.</p>${fim('Ligar')}</form>`);
   A.sair = async () => {
     await depois(() => {});
     const { error } = await sb.auth.signOut({ scope: 'local' });
@@ -182,6 +200,10 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
       user = certo(await sb.auth.getUser()).user;
       close(); toast('Duas etapas desativadas.');
     },
+    async pluggy(f) {
+      const itens = [...new Set(f.itens.toLowerCase().match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g) || [])];
+      ligou((await banco('guarda', { cliente: f.cliente.trim(), segredo: f.segredo.trim(), itens })).cartoes);
+    },
     async nome(f) { user = certo(await sb.auth.updateUser({ data: { nome: f.nome } })).user; close(); toast('Nome salvo.'); },
     async email(f) {
       await confere(f.atual);
@@ -218,5 +240,5 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
 
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   inicio();
-  return { ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
+  return { banco, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
 };
