@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OTw85gl1Nc43Qcd+GVWxkncOorZ/HJ39Zu3cLPOjM=' 'sha256-oKaIjGzp8vPD5YOFP52wN7Ua1RrLQrboC6Ir89PKbRE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-cjOVRj9lZt2TuwIE3swvPCpyscHd+AkvHw9Rd6Yd2Xk=' 'sha256-olv4sulhJku6aa8WZb7pun0pf/HPp+phMDtcq5tW9lA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Saldo Claro</title>
 <meta name="claude:search" content="App de controle financeiro pessoal em português, com lançamento manual de entradas e saídas. A pessoa vê cada mês dentro do ano, cadastra contas fixas, compras parceladas e cartões, define limites por categoria e acompanha metas com gráfico e porcentagem. Topo azul com o saldo e a linha do mês, modo claro e escuro, e menu embaixo. Também chamado de planilha de gastos, orçamento mensal ou finance tracker.">
@@ -331,7 +331,15 @@ function plan(D,it){const from=it.from||1;let paid=0,left=0,done=from-1;for(let 
  return{total:paid+left,each:parcel(it.cents,it.n,2),paid,left,done}}
 /* Total investido no fim do mês: o último valor conhecido de cada um até ali. null = nada anotado ainda. */
 function invested(D,ym){let t=null;for(const i of D.inv||[]){if(i.off)continue;const m=Object.keys(i.hist||{}).filter(k=>k<=ym).sort().pop();if(m)t=(t||0)+i.hist[m]}return t}
-return{diaUtil,invested,incoming,bank,linkKey,catOf,ahead,track,plan,invoice,overdue,owed,flow,real,accounts,neutral,lastMonth,pad,MES,addM,diffM,dim,day,dueDay,onDay,iso,label,money,cents,invoiceMonth,baseMonth,parcel,occ,month,used,goal,phrase,norm}})();
+/* Gastos de um dia, pela minha parte. Compra no cartão conta no dia da compra e a parcelada entra inteira; a que já começou
+   em outra parcela é de antes. Conta paga entra no dia do vencimento. Fatura, meta e transferência ficam de fora: não são gasto novo. */
+function spent(D,date){const ym=date.slice(0,7),r=[];
+ for(const it of D.tx){if(it.type!=='out')continue;
+  if(it.card&&it.kind==='par'){if(it.date===date&&(it.from||1)===1)r.push({it,ym:it.bm,cents:it.cents});continue}
+  const m=it.card?addM(ym,diffM(it.bm,it.date.slice(0,7))):ym,o=occ(it,it.kind==='once'?it.bm:m,D.cards);if(!o)continue;
+  if(it.card?(it.kind==='fix'?onDay(ym,dueDay(it)):it.date)===date:o.paid&&o.date===date)r.push({it,ym:o.ym,cents:o.cents})}
+ return r.sort((a,b)=>b.cents-a.cents)}
+return{spent,diaUtil,invested,incoming,bank,linkKey,catOf,ahead,track,plan,invoice,overdue,owed,flow,real,accounts,neutral,lastMonth,pad,MES,addM,diffM,dim,day,dueDay,onDay,iso,label,money,cents,invoiceMonth,baseMonth,parcel,occ,month,used,goal,phrase,norm}})();
 </script>
 <script>
 {
@@ -487,11 +495,14 @@ function where(m){const L=D.cfg.limits,cats=Object.entries(m.cats).filter(x=>x[1
  /* Recolhido mostra as três maiores e as que estão perto do limite. */
  const show=cats.map((x,i)=>[...x,i]).filter((x,i)=>V.cats||cats.length<5||i<3||near(x)),hid=cats.length-show.length;
  return`<section><div class="row sb"><h2>Para onde vai</h2><button data-a="limits">Limites</button></div>${cats.length?`<div class="stk" aria-hidden="true">${cats.map(([c,v],i)=>`<i style="width:${v/m.out*100}%;background:${col(c,v,i)}"></i>`).join('')}</div><ul class="list">${show.map(([c,v,i])=>{const l=L[c],p=Math.round(v/m.out*100);return`<li>${cat(c,`background:${col(c,v,i)};color:var(--${i<2||l&&v>l?'act':'ink'})`)}<span class="gro">${esc(c)}<br><span class="sm ${l&&v>l?'neg':'mut'}">${l?v>l?`Passou ${money(v-l)} do limite de ${money(l)}`:`Restam ${money(l-v)} do limite de ${money(l)}`:`${p}% das saídas`}</span></span><span class="num">${money(v)}</span></li>`}).join('')}</ul>${hid||V.cats&&cats.length>4?`<p style="margin-top:12px"><button data-a="cats">${hid?`Ver ${hid===1?'mais 1 categoria':`mais ${hid} categorias`}`:'Mostrar menos'}</button></p>`:''}`:'<p class="mut">Nenhuma saída neste mês.</p>'}</section>`}
+/* Gastos do dia escolhido (V.dia; vazio = hoje). */
+function gastosDia(){const t=today(),d=V.dia||t,l=C.spent(D,d),ant=new Date(t+'T12:00');ant.setDate(ant.getDate()-1);const nome=d===t?'de hoje':d===C.iso(ant)?'de ontem':`de ${WD[new Date(d+'T12:00').getDay()]}, ${dm(d)}`;
+ return`<section id="gastos"><div class="row sb"><h2 aria-live="polite">Gastos ${nome}</h2><span class="row"><button class="arr" data-a="dia" data-v="-1" aria-label="Dia anterior">‹</button><button class="arr" data-a="dia" data-v="1" aria-label="Próximo dia"${d>=t?' disabled':''}>›</button></span></div>${l.length?`<ul class="list" style="margin:12px 0">${l.map(({it,ym,cents})=>`<li>${cat(it.cat)}<button class="item" data-a="occ" data-id="${esc(it.id)}" data-ym="${ym}"><b>${esc(it.desc)}</b><span class="sm mut">${it.card?'cartão '+esc(D.cards[it.card]?.name||'removido'):extras().length?'conta '+esc(accName(it.acc)):'conta'}, ${esc(it.cat)}${it.card&&it.kind==='par'?`, em ${it.n} vezes`:''}${it.full?', só a sua parte':''}</span></button><span class="num">−${money(cents)}</span></li>`).join('')}</ul>${sum([['=','Total do dia',l.reduce((s,x)=>s+x.cents,0)]])}${l.some(x=>!x.it.card&&(x.it.kind!=='once'||x.it.bill))?'<p class="sm mut" style="margin-top:12px">Conta paga aparece no dia do vencimento.</p>':''}`:`<p class="mut" style="margin-top:8px">Nenhum gasto lançado ${d===t?'hoje':'neste dia'}.</p>`}</section>`}
 function vMes(){const m=C.month(D,V.ym),p=C.month(D,addM(V.ym,-1)),cur=V.ym===thisYm(),b=cur?balance():null,diff=m.out-p.out;
  const quick=`<form data-f="phrase" class="row"><input id="quick" name="t" autocomplete="off" aria-label="Lançar por frase" placeholder="gastei 45 no mercado"><button class="p">Lançar</button></form><div class="row" style="margin-top:8px"><button class="gro" data-a="new" data-type="in">+ Entrada</button><button class="gro" data-a="new" data-type="out">+ Saída</button></div>`;
  if(!hasData())return`<div class="empty"><h2>Comece pelo que você recebe</h2><p>Lance seu salário como “todo mês”, depois as contas fixas. O app já preenche os próximos meses.</p><button class="p" data-a="sal">Adicionar meu salário</button><button data-a="new" data-type="out" data-kind="fix">Adicionar conta fixa</button><button data-a="demoOn">Ver com dados de exemplo</button></div><section>${quick}</section>`;
  return`<div class="cartao sobe">${quick}</div>${plBox()}${cur&&b===null?'<div class="box row sb"><div><b>Quanto você tem na conta hoje?</b><br><span class="sm mut">Informe uma vez e o app acompanha.</span></div><button data-a="bal">Informar</button></div>':''}
- ${cur?contasMes():''}<section>${mainSum(m)}</section>${cur?lateBox()+lateIn():''}${agenda(m)}${owed(V.ym)}
+ ${cur?contasMes()+gastosDia():''}<section>${mainSum(m)}</section>${cur?lateBox()+lateIn():''}${agenda(m)}${owed(V.ym)}
  ${b===null&&!(p.out&&diff)?'':`<section>${b===null?'':left(m)}${p.out&&diff?`<p class="sm mut">Saídas: ${money(Math.abs(diff))} a ${diff>0?'mais':'menos'} que em ${label(addM(V.ym,-1))}.</p>`:''}</section>`}
  ${where(m)}${income(m)}
  <section><h2>Lançamentos</h2><div class="chips" role="group" aria-label="Filtrar">${[['all','Tudo'],['in','Entradas'],['out','Saídas'],['card','Cartão']].map(([k,l])=>`<button data-a="filter" data-v="${k}" aria-pressed="${V.filter===k}">${l}</button>`).join('')}</div><input id="q" style="margin:12px 0" aria-label="Buscar lançamento" placeholder="Buscar" value="${esc(V.q)}"><div id="txs">${txList(m)}</div></section>`}
@@ -834,8 +845,8 @@ const doc=id=>clone(docs.get(id)),yes=(title,text,btn,a,id)=>open(title,`<div cl
 const flip=(o,ym)=>{o={...(o||{})};o[ym]?delete o[ym]:o[ym]=true;return o};
 const plFind=e=>plGet().list.find(g=>g.ids[0]===e.v);
 const A={
- tab(e){if(V.tab!==e.v)chega();V.tab=e.v;if(e.v==='anos')V.yr=V.ym.slice(0,4);render();scrollTo(0,0)},close,undo(){const f=undoFn;$('#toast').hidden=true;f?.()},
- ym(e){V.ym=addM(V.ym,+e.v);render()},now(){V.ym=thisYm();render()},goYear(){V.yr=V.ym.slice(0,4);V.tab='anos';render();scrollTo(0,0)},goMonth(e){V.ym=e.v;V.tab='mes';render();scrollTo(0,0)},yr(e){V.yr=e.v;render()},
+ tab(e){if(V.tab!==e.v)chega();V.tab=e.v;V.dia='';if(e.v==='anos')V.yr=V.ym.slice(0,4);render();scrollTo(0,0)},close,undo(){const f=undoFn;$('#toast').hidden=true;f?.()},
+ ym(e){V.ym=addM(V.ym,+e.v);render()},dia(e){const t=today(),d=new Date((V.dia||t)+'T12:00');d.setDate(d.getDate()+ +e.v);const n=C.iso(d);V.dia=n<t?n:'';render()},now(){V.ym=thisYm();render()},goYear(){V.yr=V.ym.slice(0,4);V.tab='anos';render();scrollTo(0,0)},goMonth(e){V.ym=e.v;V.tab='mes';render();scrollTo(0,0)},yr(e){V.yr=e.v;render()},
  olho(){oculto=!oculto;try{localStorage.setItem(OLHO,oculto?'1':'')}catch{}render()},
  bar(e){tapado(()=>{const m=C.month(D,e.v);$('#yt').textContent=`${label(e.v)}: entrou ${money(m.inc)}, saiu ${money(m.out)}${m.saved>0?`, ${money(m.saved)} foram para metas`:m.saved<0?`, ${money(-m.saved)} voltaram de metas`:''}${m.rollOut?`, ${money(m.rollOut)} da fatura ficou para o mês seguinte`:''}${m.rollIn?`, ${money(m.rollIn)} veio da fatura anterior`:''}, ${m.left<0?'faltou':'sobrou'} ${money(Math.abs(m.left))}.`})},
  cats(){V.cats=!V.cats;render()},all(){V.all=true;render()},
