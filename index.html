@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LB/ETyyH0xYL82of4Ikss/4mjP0PS0Cw99KDdNDWK34=' 'sha256-5KsXtNyftyckZvCDchm+Cl/c7tuFP7Ql10iG4DzzrM4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hnvyh77IKd2CVScXI6NbklRsKMxIELakCc/YECRXH8o=' 'sha256-5KsXtNyftyckZvCDchm+Cl/c7tuFP7Ql10iG4DzzrM4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Saldo Claro</title>
 <meta name="claude:search" content="App de controle financeiro pessoal em português, com lançamento manual de entradas e saídas. A pessoa vê cada mês dentro do ano, cadastra contas fixas, compras parceladas e cartões, define limites por categoria e acompanha metas com gráfico e porcentagem. Topo azul com o saldo e a linha do mês, modo claro e escuro, e menu embaixo. Também chamado de planilha de gastos, orçamento mensal ou finance tracker.">
@@ -217,17 +217,20 @@ function incoming(D,list,map,seen){const r=[],used=new Set(),days=(a,b)=>Math.ab
    tx = gasto ou entrada; con = conta já cadastrada que foi paga; got = devolução; fat = pagamento de fatura; tr = transferência.
    'ask' = motivo para perguntar antes. Sem 'ask' nem 'same', não há dúvida. links = nomes que a pessoa já ligou a uma conta. */
 const VAGO='pagamento transferencia recebida recebido enviada enviado conta para pelo pela boleto debito credito compra valor banco'.split(' '),wordsOf=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>3&&!/^\d+$/.test(w)&&!VAGO.includes(w)),linkKey=s=>wordsOf(s).join(' ').slice(0,60);
+/* Dinheiro entre as contas da pessoa no mesmo banco: nem sempre o banco avisa que é dela, mas o texto diz. */
+const minha=g=>/\btransf\w*\b.*\bconta (de )?(investimentos?|digital|corrente|poupanca)\b/.test(norm(g.desc));
 function bank(D,list,map,seen,links={}){const T=d=>Date.parse(d+'T12:00Z')/864e5,far=(a,b)=>Math.abs(T(a)-T(b)),at=D.cfg.bal?.at,has=id=>(D.cfg.bal?.contas||[]).some(c=>c.id===id)?id:'',used=new Set(),out=[],live=new Set(list.map(x=>'pl-'+x.id)),cards=Object.values(D.cards),
   l=list.filter(x=>x.tipo&&!D.cards[map[x.conta]]&&map[x.conta]?.startsWith('a-')&&!seen(x.id)).sort((a,b)=>a.data.localeCompare(b.data)||a.id.localeCompare(b.id)).map(x=>({ids:[x.id],conta:x.conta,acc:has(map[x.conta].slice(2)),type:x.tipo,desc:x.desc,pcat:x.cat||'',op:x.op||'',cents:x.cents,date:x.data,bm:x.data.slice(0,7),eu:x.eu,como:'tx',ask:''}));
  /* Saiu de uma conta e entrou em outra da mesma pessoa: é uma transferência só. Na mesma conta do app, não muda nada. */
- for(const o of l){if(o.type!=='out'||o.cents===null)continue;const i=l.find(i=>i.type==='in'&&!i.pair&&i.conta!==o.conta&&i.cents===o.cents&&(o.eu||i.eu)&&far(i.date,o.date)<=2);if(!i)continue;i.pair=o.pair=true;if(i.acc===o.acc)continue;
+ for(const o of l){if(o.type!=='out'||o.cents===null)continue;const i=l.find(i=>i.type==='in'&&!i.pair&&i.cents===o.cents&&(i.conta!==o.conta&&(o.eu||i.eu)||minha(o)&&minha(i))&&far(i.date,o.date)<=2);if(!i)continue;i.pair=o.pair=true;if(i.acc===o.acc)continue;
   const same=(D.trs||[]).find(t=>!live.has(t.id)&&!used.has(t.id)&&t.cents===o.cents&&has(t.from)===o.acc&&has(t.to)===i.acc&&far(t.date,o.date)<=3);if(same)used.add(same.id);
   out.push({...o,ids:[o.ids[0],i.ids[0]],como:'tr',from:o.acc,to:i.acc,same:same&&{desc:'Transferência',cents:same.cents,date:same.date}})}
  for(const g of l){if(g.pair)continue;out.push(g);const c=g.pcat.toLowerCase(),n=norm(g.desc),w=wordsOf(g.desc),meet=s=>wordsOf(s).some(x=>w.includes(x));g.cat=catOf(D,g.desc,g.pcat,g.type,g.op);
   if(g.cents===null){g.ask='moeda';continue}
   if(g.type==='out'&&(/credit card payment/.test(c)||/(pag|pgto|deb)\w*\b.*\bfatura|fatura.*\bcart|\bcart\w* (de )?cred/.test(n))){let b=null;
    for(const k of cards)for(const m of[-1,0,1].map(x=>addM(g.bm,x))){const v=invoice(D,k,m),p=v.pays.find(p=>p.cents===g.cents&&far(p.date,g.date)<=5&&!used.has(p.id)&&!live.has(p.id));if(p){used.add(p.id);g.same={desc:'Pagamento da fatura '+k.name,cents:p.cents,date:p.date};break}
-    if(v.rest&&!used.has(k.id+m)){const s=(v.rest===g.cents?0:1000)+(meet(k.name)?0:100)+far(v.date,g.date);if(!b||s<b.s)b={s,card:k,ym:m,rest:v.rest}}}
+    /* Valor diferente em fatura que ainda não fechou: é pagamento de outra. */
+    if(v.rest&&!used.has(k.id+m)&&(v.rest===g.cents||m<invoiceMonth(g.date,k))){const s=(v.rest===g.cents?0:1000)+(meet(k.name)?0:100)+far(v.date,g.date);if(!b||s<b.s)b={s,card:k,ym:m,rest:v.rest}}}
    if(!g.same){g.ask=b&&b.rest===g.cents?'':'fatura';if(b){used.add(b.card.id+b.ym);Object.assign(g,{como:'fat',card:b.card,ym:b.ym,rest:b.rest})}}}
   else{let b=null;const pay=/FOLHA|PORTAB/.test(g.op)||/salary/.test(c);
    for(const it of D.tx){if(it.type!==g.type||it.card||live.has(it.id))continue;for(const m of[-1,0,1].map(x=>addM(g.bm,x))){const o=occ(it,m,D.cards),key=it.id+m;if(!o||used.has(key))continue;const v=o.it.type==='in'?o.cents:o.full,d=T(g.date)-T(o.date),eq=v===g.cents,ab=Math.abs(d),link=links[linkKey(g.desc)]===it.id,nm=link||meet(it.desc)||pay&&it.cat==='Salário';
@@ -237,7 +240,7 @@ function bank(D,list,map,seen,links={}){const T=d=>Date.parse(d+'T12:00Z')/864e5
     /* Valor redondo sem nome parecido pode ser coincidência: pergunta uma vez e lembra do nome. */
     else Object.assign(g,{como:'con',o:b.o,ask:has(b.o.it.acc)!==g.acc&&b.o.it.kind!=='once'?'conta':b.link?'':!b.eq?'valor':b.ab>10||!b.nm&&g.cents%1000===0?'talvez':''})}
    else if(g.type==='in'){const o=owed(D,g.bm).open.filter(o=>!o.got&&o.other===g.cents&&!used.has('g'+o.it.id+o.ym)).sort((a,b)=>meet(b.it.who)-meet(a.it.who))[0];if(o){used.add('g'+o.it.id+o.ym);Object.assign(g,{como:'got',o,ask:has(o.it.acc)!==g.acc?'conta':meet(o.it.who)?'':'talvez'})}}
-   if(g.como==='tx'&&!g.same)g.ask=g.eu?'eu':!/RENDIMENTO/.test(g.op)&&(/APLIC/.test(g.op)||/^investments|automatic investment|fixed income|mutual funds|variable income/.test(c)||/\b(aplicacao|resgate|rdb|cdb|caixinha|cofrinho|porquinho)\b/.test(n))?'inv':g.type==='in'&&/estorn|devolu|reembols/.test(n)?'back':''}
+   if(g.como==='tx'&&!g.same)g.ask=g.eu||minha(g)?'eu':!/RENDIMENTO/.test(g.op)&&(/APLIC/.test(g.op)||/^investments|automatic investment|fixed income|mutual funds|variable income/.test(c)||/\b(aplicacao|resgate|rdb|cdb|caixinha|cofrinho|porquinho)\b/.test(n))?'inv':g.type==='in'&&/estorn|devolu|reembols/.test(n)?'back':''}
   if(!g.ask&&!g.same&&g.date===at)g.ask='dia'}
  return out}
 /* "gastei 300 no tênis em 3x no Nubank ontem" -> campos do formulário */
