@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OTw85gl1Nc43Qcd+GVWxkncOorZ/HJ39Zu3cLPOjM=' 'sha256-XsGqf2Rr4cNEz2AjpZhHNZZdXVStzZxD+FCa0iyQ6DY='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OTw85gl1Nc43Qcd+GVWxkncOorZ/HJ39Zu3cLPOjM=' 'sha256-oKaIjGzp8vPD5YOFP52wN7Ua1RrLQrboC6Ir89PKbRE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lvjzvahzruxuvbmxdksl.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Saldo Claro</title>
 <meta name="claude:search" content="App de controle financeiro pessoal em português, com lançamento manual de entradas e saídas. A pessoa vê cada mês dentro do ano, cadastra contas fixas, compras parceladas e cartões, define limites por categoria e acompanha metas com gráfico e porcentagem. Topo azul com o saldo e a linha do mês, modo claro e escuro, e menu embaixo. Também chamado de planilha de gastos, orçamento mensal ou finance tracker.">
@@ -102,9 +102,33 @@ main>.sobe{box-shadow:0 14px 30px -14px #0a164a40}
 @media(prefers-reduced-motion:no-preference){[data-chega] main>*{animation:assenta .45s cubic-bezier(.2,.8,.2,1) both}[data-chega] main>:nth-child(2){animation-delay:.05s}[data-chega] main>:nth-child(n+3){animation-delay:.1s}[data-chega] header .big{animation:vira .55s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}[data-chega] #linha .foi,[data-chega] #linha .vem{animation:corre .7s cubic-bezier(.3,.7,.3,1) both}[data-chega] #linha .vem{animation-delay:.25s}[data-chega] .laje{animation:cai .6s cubic-bezier(.3,1.25,.5,1) both;animation-delay:calc(var(--i)*90ms + .1s)}[data-chega] .solido{animation:cresce .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*22ms);transform-origin:0 var(--base)}}
 @keyframes assenta{from{transform:translateY(18px);opacity:0}}@keyframes vira{from{transform:perspective(500px) rotateX(-80deg);opacity:0}}@keyframes corre{from{clip-path:inset(-20px 100% -20px -20px)}to{clip-path:inset(-20px -20px -20px -20px)}}@keyframes cai{from{translate:0 -170px}}@keyframes cresce{from{transform:scaleY(0)}}
 @media(forced-colors:active){.pilha,.pilha+.legenda{display:none}}
+/* ---------- a marca em 3D: a linha do saldo e a linha dupla da soma, as mesmas do ícone (medidas na grade de 180 dele) ---------- */
+.marca3d{position:relative;width:calc(102*var(--u));height:calc(86*var(--u));perspective:calc(520*var(--u));margin:auto}
+.marca3d .cena,.marca3d .peca,.marca3d .peca i{position:absolute;transform-style:preserve-3d}.marca3d .cena{inset:0;transform:rotateX(calc(-20deg + var(--rx,0deg))) rotateY(calc(-30deg + var(--ry,0deg)))}
+.marca3d .peca{--d:calc(20*var(--u));left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));transform-origin:var(--o)}
+.marca3d .peca i:nth-child(1){inset:0;transform:translateZ(calc(var(--d)/2));background:#f3f6ff}
+.marca3d .peca i:nth-child(2),.marca3d .peca i:nth-child(3){top:0;bottom:0;width:var(--d);margin-left:calc(var(--d)/-2)}.marca3d .peca i:nth-child(2){left:100%;transform:rotateY(90deg);background:#8ba3e8}.marca3d .peca i:nth-child(3){left:0;transform:rotateY(-90deg);background:#a9bcf2}
+.marca3d .peca i:nth-child(4),.marca3d .peca i:nth-child(5){left:0;right:0;height:var(--d);margin-top:calc(var(--d)/-2)}.marca3d .peca i:nth-child(4){top:0;transform:rotateX(90deg);background:#fff}.marca3d .peca i:nth-child(5){top:100%;transform:rotateX(-90deg);background:#6f8ad8}
+.marca3d .bola{position:absolute;left:calc(74*var(--u));top:calc(4.5*var(--u));width:calc(17*var(--u));height:calc(17*var(--u));border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffd84d 36%,#b98500);transform:rotateY(30deg) rotateX(20deg)}
+.marca3d .piso{position:absolute;left:-14%;right:-14%;top:100%;height:calc(70*var(--u));margin-top:calc(-26*var(--u));transform:rotateX(90deg);background:radial-gradient(closest-side,#07144a8c,#07144a00)}
+#abre{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:36px;background:linear-gradient(var(--top),var(--top2));color:var(--topt);--u:min(1.9px,.5vw)}#abre b{font-size:24px;letter-spacing:-.01em}
+#abre.sai{pointer-events:none;opacity:0;transform:scale(1.08);transition:opacity .35s ease-out,transform .35s ease-out}
+.monta .peca{animation:cresceX .24s cubic-bezier(.3,.8,.4,1) both;animation-delay:calc(var(--i)*.11s + .08s)}.monta .peca.v{animation-name:cresceY}.monta .bola{animation:pula .5s linear both .82s}.monta .cena{animation:vem .95s cubic-bezier(.2,.8,.2,1) both}#abre b{animation:assenta .4s ease-out both .5s}
+@keyframes cresceX{0%{scale:0 1 1;visibility:hidden}1%{visibility:visible}}@keyframes cresceY{0%{scale:1 0 1;visibility:hidden}1%{visibility:visible}}
+@keyframes pula{0%{translate:0 -90px;visibility:hidden;animation-timing-function:ease-in}1%{visibility:visible}55%{translate:0 0;animation-timing-function:ease-out}75%{translate:0 -12px;animation-timing-function:ease-in}100%{translate:0 0}}
+@keyframes vem{from{transform:rotateX(-8deg) rotateY(-78deg)}}
+@media(prefers-reduced-motion:reduce){#abre{display:none}}
+/* Entrada: o topo azul ocupa a tela, com a marca, e o formulário sobe como uma folha. */
+[data-fora]{min-height:100dvh;display:flex;flex-direction:column;background:var(--top2)}[data-fora] header,[data-fora] header:has(~main>.sobe){padding:0;background:linear-gradient(var(--top),var(--top2))}[data-fora] #top{display:grid;justify-items:center;text-align:center;padding:44px 20px 32px;--u:min(1.55px,.42vw)}
+[data-fora] #top .marca3d{margin-bottom:40px}[data-fora] #top .cena{animation:balanca 7s ease-in-out infinite alternate}@keyframes balanca{from{transform:rotateX(calc(-22deg + var(--rx,0deg))) rotateY(calc(-40deg + var(--ry,0deg)))}to{transform:rotateX(calc(-16deg + var(--rx,0deg))) rotateY(calc(-18deg + var(--ry,0deg)))}}
+[data-fora] #top h1{font-size:30px;letter-spacing:-.02em}[data-fora] #top p{color:var(--topm);margin-top:4px}
+[data-fora] main{flex:1;width:100%;max-width:none;margin:0;padding:0;background:var(--bg);border-radius:28px 28px 0 0}[data-fora] main>.porta{background:none;padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px));width:100%}[data-fora] main>:not(.porta){margin:24px}[data-fora] .porta .outros button{background:none;color:var(--ac)}[data-fora] .porta button.p{min-height:52px}
+@media(max-height:700px){[data-fora] #top{padding:24px 20px 20px;--u:min(1.1px,.3vw)}[data-fora] #top .marca3d{margin-bottom:24px}[data-fora] #top h1{font-size:24px}[data-fora] main>.porta{padding-top:20px}}
+@media(min-width:600px){[data-fora] main{flex:none;max-width:440px;margin:0 auto 48px;border-radius:28px;box-shadow:0 30px 60px -24px #07144a99}[data-fora] #top{--u:1.7px}}
 </style>
 </head>
 <body>
+<div id="abre" aria-hidden="true"></div>
 <div id="ban" role="status"></div>
 <header><div id="top"><h1>Saldo Claro</h1></div></header>
 <main id="main"><p class="mut">Abrindo seus dados…</p></main>
@@ -367,7 +391,7 @@ const script=src=>new Promise((ok,no)=>{const e=document.createElement('script')
 async function boot(){
  if(WEB){if(top!==self){banner('Por segurança, o app não abre dentro de outra página. Abra pelo endereço dele.');return}
   try{await script('vendor/supabase.js');await script('conta.js')}catch{banner('Não consegui abrir o app. Confira a internet e recarregue a página.');return}
-  conta=SaldoConta({$,esc,field,banner,toast,open,close,A,receive,depois:f=>chain=chain.then(f).catch(()=>{}),abrir(s,m){store=s;ready=true;banner('');receive(m);if(!demo)migrate();plBusca()},ligou(cartoes){PL={cartoes,compras:[],aviso:''};plErr='';plT=0;const o=docs.get('pluggy');if(commit([['pluggy',{k:'pl',desde:thisYm()+'-01',map:{},visto:{},...(o?clone(o):{}),on:true}]],'',false)){index();plMapForm()}}});return}
+  conta=SaldoConta({marca3d,$,esc,field,banner,toast,open,close,A,receive,depois:f=>chain=chain.then(f).catch(()=>{}),abrir(s,m){store=s;ready=true;banner('');receive(m);if(!demo)migrate();plBusca()},ligou(cartoes){PL={cartoes,compras:[],aviso:''};plErr='';plT=0;const o=docs.get('pluggy');if(commit([['pluggy',{k:'pl',desde:thisYm()+'-01',map:{},visto:{},...(o?clone(o):{}),on:true}]],'',false)){index();plMapForm()}}});return}
  const useLocal=note=>{store=localStore;docs=new Map();let raw=null;
   try{raw=localStorage.getItem(LS)}catch{note='Este navegador não deixa guardar dados. O que você lançar some ao fechar.'}
   if(raw)try{docs=readLocal()}catch{
@@ -584,11 +608,17 @@ function desenha(){drawLine();const y=$('#yc');if(y&&y.clientWidth){const w=y.cl
   const pts=[[0,0]];let acc=0;for(let k=0;k<=C.diffM(now,a0);k++){const m=addM(a0,k);acc+=s.deps.filter(d=>d.date.slice(0,7)===m).reduce((t,d)=>t+d.cents,0);pts.push([k+1,acc])}
   const line=pts.map((p,i)=>(i?'L':'M')+X(p[0])+' '+Y(p[1])).join(''),z=pts[pts.length-1],pk=g.end?C.diffM(g.start.slice(0,7),a0):0;
   e.innerHTML=axis(w,h,top,L,B)+(g.end?`<path d="M${X(pk)} ${Y(0)}L${X(C.diffM(g.end,a0)+1)} ${Y(g.cents)}" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 5" fill="none"/>`:'') +`<path d="${line}V${Y(0)}H${X(0)}Z" fill="var(--save)" fill-opacity=".12"/><path d="${line}" stroke="var(--save)" stroke-width="3" fill="none" stroke-linejoin="round"/>`+pts.slice(1).map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${N>24?2:4}" fill="var(--save)"><title>${label(addM(a0,p[0]-1))}: ${money(p[1])}</title></circle>`).join('')+`<circle cx="${X(z[0])}" cy="${Y(z[1])}" r="6" fill="var(--save)" stroke="var(--bg)" stroke-width="2"/><text x="${L}" y="${h-6}">${label(a0,1)}</text><text x="${w-8}" y="${h-6}" text-anchor="end">${label(a1,1)}</text>`}}
+/* ---------- abertura: as peças do ícone se montam enquanto os dados chegam. Não atrasa o carregamento; um toque pula, sem acertar o que está atrás. ---------- */
+const MARCA=[[0,40.5,36,9,'0 50%'],[27,0,9,49.5,'50% 100%',1],[27,0,41,9,'0 50%'],[59,0,9,30,'50% 0',1],[59,21,43,9,'0 50%'],[0,64,102,7,'0 50%'],[0,79,102,7,'0 50%']];
+const marca3d=c=>`<div class="marca3d ${c||''}" aria-hidden="true"><div class="cena"><div class="piso"></div>${MARCA.map(([x,y,w,h,o,v],i)=>`<div class="peca${v?' v':''}" style="--x:${x};--y:${y};--w:${w};--h:${h};--o:${o};--i:${i}"><i></i><i></i><i></i><i></i><i></i></div>`).join('')}<div class="bola"></div></div></div>`;
+function abertura(){const e=$('#abre');if(quieto.matches){e.remove();return}e.innerHTML=marca3d('monta')+'<b>Saldo Claro</b>';let k=0;e.onclick=()=>k=80;
+ /* Sai quando a montagem acabou e a tela de baixo já tem o que mostrar; em 8 segundos sai de qualquer jeito. */
+ const v=setInterval(()=>{if(++k<14||k<80&&!$('#ban').textContent&&/^Abrindo/.test($('#main').textContent))return;clearInterval(v);e.className='sai';delete document.body.dataset.chega;void document.body.offsetWidth;chega();setTimeout(()=>e.remove(),400)},100)}
 /* ---------- movimento: o dedo, o mouse e a inclinação do celular mexem no que tem volume ---------- */
 let tc;function chega(){const b=document.body;b.dataset.chega='';clearTimeout(tc);tc=setTimeout(()=>delete b.dataset.chega,1400)}
 const quieto=matchMedia('(prefers-reduced-motion:reduce)');
-let quadro=0;function inclina(x,y,so){if(quieto.matches)return;cancelAnimationFrame(quadro);quadro=requestAnimationFrame(()=>{for(const e of so?[so]:document.querySelectorAll('.palco .plate,.pilha')){e.style.setProperty('--ry',x*13+'deg');e.style.setProperty('--rx',-y*9+'deg');e.style.setProperty('--luz',x*70)}})}
-let base=null;addEventListener('deviceorientation',e=>{if(e.gamma===null||!document.querySelector('.palco,.pilha')){base=null;return}
+let quadro=0;function inclina(x,y,so){if(quieto.matches)return;cancelAnimationFrame(quadro);quadro=requestAnimationFrame(()=>{for(const e of so?[so]:document.querySelectorAll('.palco .plate,.pilha,.marca3d')){e.style.setProperty('--ry',x*13+'deg');e.style.setProperty('--rx',-y*9+'deg');e.style.setProperty('--luz',x*70)}})}
+let base=null;addEventListener('deviceorientation',e=>{if(e.gamma===null||!document.querySelector('.palco,.pilha,[data-fora] .marca3d')){base=null;return}
  /* A posição em que a pessoa segura o celular vira o zero, e vai se ajustando. */
  base??=[e.gamma,e.beta];const lim=v=>Math.max(-1,Math.min(1,v/22)),x=e.gamma-base[0],y=e.beta-base[1];if(Math.abs(x)>90||Math.abs(y)>90){base=null;return}base[0]+=x*.02;base[1]+=y*.02;inclina(lim(x),lim(-y))});
 document.addEventListener('pointermove',e=>{const p=e.pointerType==='mouse'&&e.target.closest?.('.palco');if(p){const r=p.getBoundingClientRect();inclina((e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1,p.firstElementChild)}
@@ -599,6 +629,7 @@ let arrasta=null;document.addEventListener('pointerdown',e=>{const p=e.target.cl
 for(const t of['pointerup','pointercancel'])document.addEventListener(t,()=>{const a=arrasta;arrasta=null;if(t!=='pointerup'||!a||a.n>6)return;const k=a.k?.dataset.k||'';foco=k===foco?'':k;for(const l of a.e.querySelectorAll('.laje'))l.classList.toggle('on',l.dataset.k===foco);if(foco)a.e.dataset.foco=foco;else delete a.e.dataset.foco;$('#leg').textContent=foco?a.k.dataset.n:'Gire com o dedo e toque em uma camada'});
 function olhaDia(e,cx){tapado(()=>{const{X,Y,z,t,n,ini}=e.no,x=cx-e.getBoundingClientRect().left;let d=ini;for(let k=ini;k<=t.last;k++)if(Math.abs(X(k)-x)<Math.abs(X(d)-x))d=k;
  const v=(d<n?t.past:t.next).filter(p=>p[0]<=d).pop()?.[1];if(v===undefined)return;$('#mira').innerHTML=`<path d="M${X(d)} 20V${z}" stroke="var(--topt)" stroke-width="1.5"/><circle cx="${X(d)}" cy="${Y(v)}" r="4" fill="var(--topt)"/>`;$('#dia').textContent=`Dia ${d>t.mes?d-t.mes+' de '+label(addM(thisYm(),1)).split(' ')[0]:d}: ${money(v)}${d>n?', previsto':''}`})}
+abertura();
 let lw=0;const ro=new ResizeObserver(()=>{const w=$('#main').clientWidth;if(w!==lw){lw=w;draw()}});ro.observe($('#main'));
 
 /* ---------- formulários ---------- */

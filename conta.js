@@ -1,7 +1,7 @@
 /* Conta e dados na internet (Supabase). Só é carregado quando o app abre pelo endereço na web.
    A chave abaixo é pública por natureza: quem protege os dados são as regras do banco (supabase/migrations). */
 'use strict';
-self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receive, depois, ligou }) => {
+self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abrir, receive, depois, ligou }) => {
   const URL_BANCO = 'https://lvjzvahzruxuvbmxdksl.supabase.co', CHAVE = 'sb_publishable_bRC2L94XmlZiydYOmC0E4Q_1r2CtxYm';
   const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
   /* Um link nunca troca a conta sozinho: alguém poderia mandar um link que abre a conta dele, e a pessoa lançaria os gastos lá. */
@@ -68,9 +68,9 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
   function tela(nome, v = '', aviso = '') {
     const [titulo, campos, outros] = TELAS[nome](v);
     document.body.dataset.fora = '';
-    $('#top').innerHTML = '<h1>Saldo Claro</h1>';
+    if (!$('#top .marca3d')) $('#top').innerHTML = marca3d() + '<h1>Saldo Claro</h1><p>Cada total, explicado.</p>';
     $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2><form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
-    $('#main h2').focus();
+    $('#main h2').focus({ preventScroll: true });
   }
   function semDados() {
     $('#main').innerHTML = '<div class="empty"><h2>Não consegui buscar seus dados</h2><p>Confira a internet. O que você já lançou está guardado na sua conta.</p><button class="p" data-ir="denovo">Tentar de novo</button></div>';
