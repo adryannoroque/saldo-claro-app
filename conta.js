@@ -33,7 +33,7 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     over_email_send_rate_limit: 'Muitos e-mails enviados. Espere uma hora e tente de novo.',
     chave_recusada: 'A Pluggy não aceitou esta chave. Confira o Client ID e o Client Secret em Acesso via API.',
     conexao_errada: 'A Pluggy não encontrou a conexão. Confira o itemId e se ela aparece como disponível na API.',
-    sem_cartao: 'Esta conexão não tem cartão de crédito. Confira se o cartão foi incluído ao autorizar o banco.',
+    sem_cartao: 'Esta conexão não tem cartão nem conta. Confira o que você autorizou no banco.',
     sem_chave: 'A chave da Pluggy não está mais guardada. Ligue de novo em Ajustes.',
     pluggy_fora: 'A Pluggy não respondeu agora. Tente de novo mais tarde.',
     pluggy_espera: 'A Pluggy pediu para esperar um pouco. Tente de novo em alguns minutos.',
@@ -202,7 +202,7 @@ self.SaldoConta = ({ $, esc, field, banner, toast, open, close, A, abrir, receiv
     },
     async pluggy(f) {
       const itens = [...new Set(f.itens.toLowerCase().match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g) || [])];
-      ligou((await banco('guarda', { cliente: f.cliente.trim(), segredo: f.segredo.trim(), itens })).cartoes);
+      ligou((await banco('guarda', { cliente: f.cliente.trim(), segredo: f.segredo.trim(), itens, contas: true })).cartoes);
     },
     async nome(f) { user = certo(await sb.auth.updateUser({ data: { nome: f.nome } })).user; close(); toast('Nome salvo.'); },
     async email(f) {
