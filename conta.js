@@ -97,13 +97,50 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     const aqui = localStorage.getItem(DIGITAL);
     if (aqui && !data.length) localStorage.removeItem(DIGITAL);
     caixa.innerHTML = `<div class="in" style="border-top:1px solid var(--line)"><h3>Entrar com digital ou rosto</h3>${data.length ? `<ul class="list">${data.map(k => `<li><span class="gro">${esc(k.friendly_name || 'Aparelho')}<br><span class="sm mut">${k.id === aqui ? 'Este aparelho, ligado' : 'Ligado'} em ${new Date(k.created_at).toLocaleDateString('pt-BR')}</span></span><button type="button" data-a="tiraDigital" data-id="${esc(k.id)}" aria-label="Remover ${esc(k.friendly_name || 'aparelho')}">Remover</button></li>`).join('')}</ul>` : ''}</div>
-      ${data.some(k => k.id === aqui) ? '' : `<form data-c="ligaDigital"><p class="mut">Vale a digital, o rosto ou o bloqueio de tela. Quem consegue desbloquear este aparelho também consegue entrar na sua conta.</p><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual4', 'Sua senha')}${fim('Ligar neste aparelho')}</form>`}`;
+      ${data.some(k => k.id === aqui) ? '' : `<form data-c="ligaDigital"><p class="mut">O app passa a pedir ao abrir e depois de um minuto fora dele. Vale a digital, o rosto ou o bloqueio de tela. Quem consegue desbloquear este aparelho também consegue entrar na sua conta.</p><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual4', 'Sua senha')}${fim('Ligar neste aparelho')}</form>`}`;
   }
   A.tiraDigital = async e => {
     try { certo(await sb.auth.passkey.delete({ passkeyId: e.id })); } catch (x) { toast(texto(x)); return; }
-    if (localStorage.getItem(DIGITAL) === e.id) localStorage.removeItem(DIGITAL);
+    if (localStorage.getItem(DIGITAL) === e.id) for (const k of [DIGITAL, CADEADO]) localStorage.removeItem(k);
     toast('Removido. Para entrar por ele, só com a senha.'); await digitais();
   };
+
+  /* Cadeado: onde a digital está ligada, o app pede a digital ao abrir e depois de um minuto fora. É uma tranca de tela, conferida no aparelho;
+     quem protege os dados no servidor continua sendo o login. CADEADO guarda de quem é e, depois da primeira vez, qual chave usar. */
+  const CADEADO = 'saldo-claro-cadeado', SAIU = 'saldo-claro-saiu', FORA = 60000;
+  let trava = null, solta = null, pedido = null, saiu = 0;
+  const daChave = () => (localStorage.getItem(CADEADO) || '').split(' ');
+  const emFoco = () => document.hasFocus() || new Promise(r => addEventListener('focus', r, { once: true }));
+  async function dedo() {
+    await emFoco();
+    pedido?.abort(); pedido = new AbortController();
+    const chave = daChave()[1], id = chave && Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const r = await navigator.credentials.get({ signal: pedido.signal, publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, userVerification: 'required', timeout: 60000, ...(id && { allowCredentials: [{ type: 'public-key', id, transports: ['internal'] }] }) } }).catch(() => null);
+    const dono = r?.response.userHandle?.byteLength ? new TextDecoder().decode(r.response.userHandle) : r && r.id === chave && user.id;
+    if (!r || dono !== user.id) throw { code: 'digital_nao' };
+    localStorage.setItem(CADEADO, user.id + ' ' + r.id);
+  }
+  function destranca(abriu) { const d = $('#cadeado'); trava = null; document.body.append($('#toast')); d?.remove(); solta?.(abriu); solta = null; }
+  /* Devolve true quando abriu e false quando a pessoa preferiu sair da conta. */
+  function tranca(u) {
+    if (trava || !window.PublicKeyCredential || !localStorage.getItem(DIGITAL)) return trava || true;
+    if (!localStorage.getItem(CADEADO)) localStorage.setItem(CADEADO, u.id);
+    if (daChave()[0] !== u.id) return true;
+    user = u; $('#abre')?.remove();
+    const d = document.createElement('dialog'); d.id = 'cadeado'; d.setAttribute('closedby', 'none'); d.setAttribute('aria-labelledby', 'ct');
+    d.innerHTML = `${marca3d()}<h2 id="ct" tabindex="-1" autofocus>Saldo Claro bloqueado</h2><form data-c="cadeado">${fim('Usar digital ou rosto')}</form>
+      <details><summary>Usar a senha</summary><form data-c="cadeadoSenha"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden>${senha('atual5', 'Sua senha')}${fim('Desbloquear')}</form></details><button type="button" data-a="sair">Sair da conta</button>`;
+    d.addEventListener('cancel', e => e.preventDefault());
+    d.addEventListener('close', () => { if (trava && d.isConnected) d.showModal(); });
+    document.body.append(d); d.showModal(); d.append($('#toast'));
+    trava = new Promise(r => solta = r);
+    d.querySelector('form').requestSubmit();
+    return trava;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saiu = Date.now();
+    else if (pronto && saiu && Date.now() - saiu >= FORA) tranca(user);
+  });
 
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
@@ -116,16 +153,19 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const ir = (v, t) => `<button type="button" data-ir="${v}">${t}</button>`;
   const TELAS = {
     entrar: v => ['Entrar', `${email(v)}${senha('senha', 'Senha')}${ver}${fim('Entrar')}`, ir('criar', 'Criar conta') + ir('esqueci', 'Esqueci a senha')],
+    digital: () => ['Entrar', fim('Entrar com digital ou rosto'), ir('comSenha', 'Usar a senha')],
     criar: v => ['Criar conta', `${field('Seu nome', '<input id="c-nome" name="nome" required maxlength="60" autocomplete="name">')}${email(v)}${senha('senha', 'Senha, com 8 caracteres ou mais', 'nova')}${ver}${fim('Criar conta')}`, ir('entrar', 'Já tenho conta')],
     esqueci: v => ['Esqueci a senha', `<p>Enviamos um link para você escolher uma senha nova.</p>${email(v)}${fim('Enviar link')}`, ir('entrar', 'Voltar')],
     nova: v => ['Escolha uma senha nova', `<p>Conta: <b style="overflow-wrap:anywhere">${esc(v)}</b></p><p class="mut">Se este não é o seu e-mail, feche esta página.</p>${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}<div data-codigo hidden></div>${ver}${fim('Salvar senha')}`, ''],
     codigo: () => ['Digite o código', `<p>Abra o app autenticador e copie o código do Saldo Claro.</p>${codigo}${fim('Entrar')}<p class="sm mut">Perdeu o app autenticador? Cadastre de novo com a chave que você guardou ao ativar.</p>`, ir('sair', 'Sair desta conta')],
   };
   function tela(nome, v = '', aviso = '') {
+    /* Com a digital ligada, a entrada mostra só ela; a senha fica a um toque. */
+    if (nome === 'comSenha') nome = 'entrar'; else if (nome === 'entrar' && !aviso && window.PublicKeyCredential && localStorage.getItem(DIGITAL)) nome = 'digital';
     const [titulo, campos, outros] = TELAS[nome](v);
-    document.body.dataset.fora = '';
+    document.body.dataset.fora = nome;
     if (!$('#top .marca3d')) $('#top').innerHTML = marca3d() + '<h1>Saldo Claro</h1><p>Cada total, explicado.</p>';
-    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2>${nome === 'entrar' && window.PublicKeyCredential && localStorage.getItem(DIGITAL) ? `<form data-c="digital">${fim('Entrar com digital ou rosto')}</form><p class="mut">Ou use a senha:</p>` : ''}<form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
+    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2><form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
     $('#main h2').focus({ preventScroll: true });
   }
   function semDados() {
@@ -169,7 +209,13 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     const { data, error } = await sb.auth.getSession(), s = data?.session;
     if (!s && semRede(error)) { semDados(); return; }
     if (link.get('error_code')) { tela('entrar', '', 'Este link venceu ou já foi usado. Peça outro, se precisar.'); return; }
-    if (!s) { tela('entrar', '', link.get('message') ? 'Primeiro link confirmado. Falta tocar no link enviado ao outro e-mail.' : link.get('access_token') ? 'E-mail confirmado. Agora entre com sua senha.' : ''); return; }
+    if (!s) {
+      tela('entrar', '', link.get('message') ? 'Primeiro link confirmado. Falta tocar no link enviado ao outro e-mail.' : link.get('access_token') ? 'E-mail confirmado. Agora entre com sua senha.' : '');
+      /* Abriu sem estar logado: já pede a digital. Quem acabou de tocar em Sair não quer entrar de novo. */
+      if (sessionStorage.getItem(SAIU)) sessionStorage.removeItem(SAIU); else $('form[data-c=digital]')?.requestSubmit();
+      return;
+    }
+    if (!await tranca(s.user)) return;
     await entrar(s);
     if (link.get('type') === 'email_change') toast('E-mail confirmado.');
   }
@@ -205,21 +251,27 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   A.sair = async () => {
     await depois(() => {});
     await push.desliga(true).catch(() => {});
+    sessionStorage.setItem(SAIU, '1');
     const { error } = await sb.auth.signOut({ scope: 'local' });
-    if (error) toast(texto(error)); else if (!uid) tela('entrar');
+    if (error) { sessionStorage.removeItem(SAIU); toast(texto(error)); } else if (!uid) { sessionStorage.removeItem(SAIU); destranca(false); tela('entrar'); }
   };
 
   const confere = async password => { certo(await fiscal.auth.signInWithPassword({ email: user.email, password })); await fiscal.auth.signOut({ scope: 'local' }); };
   const ENVIA = {
     async entrar(f) { await entrar(certo(await sb.auth.signInWithPassword({ email: f.email, password: f.senha })).session); },
+    async cadeado() { await dedo(); destranca(true); },
+    /* Entrou com a senha porque a digital falhou: esquece qual chave usar, para procurar de novo na próxima vez. */
+    async cadeadoSenha(f) { await confere(f.atual5); pedido?.abort(); localStorage.setItem(CADEADO, user.id); destranca(true); },
     async digital() {
-      try { await entrar(digital(await sb.auth.signInWithPasskey()).session); }
+      await emFoco();
+      try { const { session } = digital(await sb.auth.signInWithPasskey()); if (daChave()[0] !== session.user.id) localStorage.setItem(CADEADO, session.user.id); await entrar(session); }
       catch (x) { if (x?.code === 'webauthn_credential_not_found') localStorage.removeItem(DIGITAL); throw x; }
     },
     async ligaDigital(f) {
       await confere(f.atual4);
       try { localStorage.setItem(DIGITAL, digital(await sb.auth.registerPasskey()).id); }
       catch (x) { if (!EXISTE.includes(x?.code)) throw x; localStorage.setItem(DIGITAL, 'sim'); }
+      localStorage.setItem(CADEADO, user.id);
       close(); toast('Pronto. Na próxima vez, entre com a digital ou o rosto.');
     },
     async criar(f) {
