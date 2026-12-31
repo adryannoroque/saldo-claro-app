@@ -61,7 +61,12 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const push = {
     ligado: false,
     inscricao: async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription(),
-    async ve() { push.ligado = window.Notification?.permission === 'granted' && !!await push.inscricao().catch(() => null); },
+    /* Sair da conta desliga aqui. Quem tinha ligado e entra de novo recebe a notificação de volta; outra pessoa no mesmo aparelho, não. */
+    async ve() {
+      const pode = window.Notification?.permission === 'granted';
+      push.ligado = pode && !!await push.inscricao().catch(() => null);
+      if (pode && !push.ligado && localStorage.getItem('saldo-claro-push') === uid) await push.liga().catch(() => {});
+    },
     async liga() {
       const falha = code => { throw { code }; };
       if (!window.Notification || !window.PushManager) falha('push_navegador');
@@ -70,10 +75,10 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
       await (await reg.pushManager.getSubscription())?.unsubscribe();
       const i = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publica }).catch(() => falha('push_navegador')), j = i.toJSON();
       try { await chama('aviso', 'push_liga', { endereco: j.endpoint, chave: j.keys.p256dh, segredo: j.keys.auth }); } catch (e) { await i.unsubscribe(); throw e; }
-      push.ligado = true;
+      push.ligado = true; localStorage.setItem('saldo-claro-push', uid);
     },
     /* Primeiro no aparelho: sem inscrição, nada chega aqui mesmo que o servidor não responda. */
-    async desliga() { const i = await push.inscricao(); push.ligado = false; if (i) { await i.unsubscribe(); await aviso('push_desliga', { endereco: i.endpoint }).catch(() => {}); } },
+    async desliga(saindo) { if (!saindo) localStorage.removeItem('saldo-claro-push'); const i = await push.inscricao(); push.ligado = false; if (i) { await i.unsubscribe(); await aviso('push_desliga', { endereco: i.endpoint }).catch(() => {}); } },
   };
 
   /* ---------- telas de fora ---------- */
@@ -175,7 +180,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
       <p class="hint">A chave só permite ler. Ela fica cifrada no servidor e não aparece de novo no app. Você pode desligar aqui ou no site da Pluggy.</p>${fim('Ligar')}</form>`);
   A.sair = async () => {
     await depois(() => {});
-    await push.desliga().catch(() => {});
+    await push.desliga(true).catch(() => {});
     const { error } = await sb.auth.signOut({ scope: 'local' });
     if (error) toast(texto(error)); else if (!uid) tela('entrar');
   };
