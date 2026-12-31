@@ -44,10 +44,14 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const certo = ({ data, error }) => { if (error) { if (pronto && error.message === 'dois_fatores') location.reload(); throw error; } return data; };
 
   /* ---------- compras do cartão (função "pluggy", no servidor) ---------- */
-  const banco = async (acao, dados) => {
-    const d = certo(await sb.functions.invoke('pluggy', { body: { acao, ...dados } }));
+  const chama = async (funcao, acao, dados) => {
+    const d = certo(await sb.functions.invoke(funcao, { body: { acao, ...dados } }));
     return d?.erro ? certo({ error: { code: d.erro, message: d.erro } }) : d;
   };
+
+  const banco = (acao, dados) => chama('pluggy', acao, dados);
+  /* Avisos do banco que o celular repassa (função "aviso"). 'novos' = os que ainda não foram lançados. */
+  const aviso = acao => chama('aviso', acao), novos = async () => certo(await sb.from('registros').select('id').like('id', 'nt-%').limit(300)).map(r => r.id);
 
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
@@ -240,5 +244,5 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
 
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   inicio();
-  return { banco, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
+  return { banco, aviso, novos, url: URL_BANCO + '/functions/v1/aviso', nome, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
 };
