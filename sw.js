@@ -1,6 +1,6 @@
 /* Deixa o app abrir mesmo com internet ruim. Busca sempre a versão nova; a guardada só entra se a rede falhar.
    Guarda apenas os arquivos do app, nunca os dados da pessoa. */
-const CAIXA = 'saldo-claro-app', ARQUIVOS = ['./', 'conta.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/3d-192.png'];
+const CAIXA = 'saldo-claro-app', ARQUIVOS = ['./', 'conta.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/3d-192.png', 'icones/topo-96.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAIXA).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
@@ -21,15 +21,18 @@ async function mensagem(d) {
   const x = Core.notice(d); if (!x) return null;
   /* Tudo o que o banco disse, em uma linha só: recolhida, a notificação mostra o título e o começo do texto. O nome fica de fora da procura. */
   const nome = /^(Compra|Movimento|Estorno)$/.test(x.desc) ? '' : x.desc, t = `${d.tit} ${nome ? d.t.replace(nome, ' ') : d.t}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const total = x.tot || x.cents, final = t.match(/cart\w* (?:com )?final \D{0,4}(\d{4})\b/), entra = x.tipo === 'in';
-  const forma = x.estorno ? 'Estorno no cartão' : x.dv === 'texto' ? 'Movimento na conta' : x.meio === 'cartao' ? (x.n ? `Compra em ${x.n}x` : x.dv === 'parc' ? 'Compra parcelada' : 'Compra') + (/credito/.test(t) ? ' no crédito' : ' no cartão')
-    : /\bpix\b/.test(t) ? (entra ? 'Pix recebido' : 'Pix enviado') : /debito/.test(t) ? 'Compra no débito' : entra ? 'Dinheiro recebido' : 'Pagamento';
-  return [`${forma}: ${real(total)}`, (x.dv ? 'Confira no app. ' : '') + [nome, x.n && x.dv !== 'parc' && `${x.n}x de ${real(x.cents)}`, d.app.replace(/ investimentos$/i, ''), final && `final ${final[1]}`, d.h].filter(Boolean).join(', ')];
+  const valor = real(x.tot || x.cents), final = t.match(/cart\w* (?:com )?final \D{0,4}(\d{4})\b/), entra = x.tipo === 'in', pix = /\bpix\b/.test(t), cartao = x.meio === 'cartao', duvida = x.dv === 'texto';
+  const titulo = x.estorno ? `Estorno de ${valor} no cartão` : duvida ? `Movimento de ${valor}`
+    : cartao ? (x.n ? `Compra de ${valor} em ${x.n}x` : x.dv === 'parc' ? `Compra parcelada de ${valor}` : `Compra de ${valor} ${/credito/.test(t) ? 'no crédito' : 'no cartão'}`)
+    : `${entra ? 'Entrou' : 'Saiu'} ${valor} ${pix ? 'no Pix' : /debito/.test(t) ? 'no débito' : entra ? 'na conta' : 'da conta'}`;
+  const quem = nome && pix && !cartao && !duvida ? `${entra ? 'De' : 'Para'} ${nome}` : nome, banco = `${cartao ? 'cartão' : 'conta'} ${d.app.replace(/ investimentos$/i, '')}${cartao && final ? ` final ${final[1]}` : ''}`;
+  const corpo = [x.n && x.dv !== 'parc' && `${x.n}x de ${real(x.cents)}`, quem, banco, d.h].filter(Boolean).join(', ');
+  return [titulo, (x.dv ? 'Confira no app. ' : '') + corpo[0].toUpperCase() + corpo.slice(1)];
 }
 self.addEventListener('push', e => e.waitUntil((async () => {
   const d = e.data.json();
   for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('aviso');
   const m = await mensagem(d).catch(() => ['Novo movimento', 'Abra o Saldo Claro para ver.']);
-  if (m) await self.registration.showNotification(m[0], { body: m[1], tag: d.id || 'teste', icon: 'icones/3d-192.png', lang: 'pt-BR' });
+  if (m) await self.registration.showNotification(m[0], { body: m[1], tag: d.id || 'teste', icon: 'icones/3d-192.png', badge: 'icones/topo-96.png', lang: 'pt-BR' });
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : self.clients.openWindow('./'))); });
