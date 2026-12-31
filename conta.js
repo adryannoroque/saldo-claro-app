@@ -153,19 +153,17 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const ir = (v, t) => `<button type="button" data-ir="${v}">${t}</button>`;
   const TELAS = {
     entrar: v => ['Entrar', `${email(v)}${senha('senha', 'Senha')}${ver}${fim('Entrar')}`, ir('criar', 'Criar conta') + ir('esqueci', 'Esqueci a senha')],
-    digital: () => ['Entrar', fim('Entrar com digital ou rosto'), ir('comSenha', 'Usar a senha')],
     criar: v => ['Criar conta', `${field('Seu nome', '<input id="c-nome" name="nome" required maxlength="60" autocomplete="name">')}${email(v)}${senha('senha', 'Senha, com 8 caracteres ou mais', 'nova')}${ver}${fim('Criar conta')}`, ir('entrar', 'Já tenho conta')],
     esqueci: v => ['Esqueci a senha', `<p>Enviamos um link para você escolher uma senha nova.</p>${email(v)}${fim('Enviar link')}`, ir('entrar', 'Voltar')],
     nova: v => ['Escolha uma senha nova', `<p>Conta: <b style="overflow-wrap:anywhere">${esc(v)}</b></p><p class="mut">Se este não é o seu e-mail, feche esta página.</p>${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}<div data-codigo hidden></div>${ver}${fim('Salvar senha')}`, ''],
     codigo: () => ['Digite o código', `<p>Abra o app autenticador e copie o código do Saldo Claro.</p>${codigo}${fim('Entrar')}<p class="sm mut">Perdeu o app autenticador? Cadastre de novo com a chave que você guardou ao ativar.</p>`, ir('sair', 'Sair desta conta')],
   };
   function tela(nome, v = '', aviso = '') {
-    /* Com a digital ligada, a entrada mostra só ela; a senha fica a um toque. */
-    if (nome === 'comSenha') nome = 'entrar'; else if (nome === 'entrar' && !aviso && window.PublicKeyCredential && localStorage.getItem(DIGITAL)) nome = 'digital';
+    const comDigital = nome === 'entrar' && window.PublicKeyCredential && localStorage.getItem(DIGITAL);
     const [titulo, campos, outros] = TELAS[nome](v);
-    document.body.dataset.fora = nome;
+    document.body.dataset.fora = comDigital ? 'digital' : nome;
     if (!$('#top .marca3d')) $('#top').innerHTML = marca3d() + '<h1>Saldo Claro</h1><p>Cada total, explicado.</p>';
-    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2><form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
+    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2>${comDigital ? `<form data-c="digital">${fim('Entrar com digital ou rosto')}</form><p class="ou">ou com a senha</p>` : ''}<form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
     $('#main h2').focus({ preventScroll: true });
   }
   function semDados() {
