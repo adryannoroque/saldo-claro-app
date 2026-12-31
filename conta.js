@@ -37,6 +37,10 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     sem_chave: 'A chave da Pluggy não está mais guardada. Ligue de novo em Ajustes.',
     pluggy_fora: 'A Pluggy não respondeu agora. Tente de novo mais tarde.',
     pluggy_espera: 'A Pluggy pediu para esperar um pouco. Tente de novo em alguns minutos.',
+    push_bloqueado: 'As notificações deste app estão bloqueadas. Libere nas configurações do celular e tente de novo.',
+    push_navegador: 'Este navegador não recebe notificações. No Android, use o app instalado pelo Chrome.',
+    push_avisos: 'Ligue primeiro os avisos do celular.',
+    push_falhou: 'A notificação de teste não saiu. Tente de novo em instantes.',
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
   };
   const texto = e => semRede(e) ? 'Sem conexão. Confira a internet e tente de novo.' : ERROS[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';
@@ -51,7 +55,26 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
 
   const banco = (acao, dados) => chama('pluggy', acao, dados);
   /* Avisos do banco que o celular repassa (função "aviso"). 'novos' = os que ainda não foram lançados. */
-  const aviso = acao => chama('aviso', acao), novos = async () => certo(await sb.from('registros').select('id').like('id', 'nt-%').limit(300)).map(r => r.id);
+  const aviso = (acao, dados) => chama('aviso', acao, dados), novos = async () => certo(await sb.from('registros').select('id').like('id', 'nt-%').limit(300)).map(r => r.id);
+
+  /* Notificação do Saldo Claro neste aparelho. 'ligado' é só para o texto do botão; quem manda é o navegador. */
+  const push = {
+    ligado: false,
+    inscricao: async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription(),
+    async ve() { push.ligado = window.Notification?.permission === 'granted' && !!await push.inscricao().catch(() => null); },
+    async liga() {
+      const falha = code => { throw { code }; };
+      if (!window.Notification || !window.PushManager) falha('push_navegador');
+      if (await Notification.requestPermission() !== 'granted') falha('push_bloqueado');
+      const reg = await navigator.serviceWorker.getRegistration() || falha('push_navegador'), { publica } = await aviso('push_chave');
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
+      const i = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publica }).catch(() => falha('push_navegador')), j = i.toJSON();
+      try { await chama('aviso', 'push_liga', { endereco: j.endpoint, chave: j.keys.p256dh, segredo: j.keys.auth }); } catch (e) { await i.unsubscribe(); throw e; }
+      push.ligado = true;
+    },
+    /* Primeiro no aparelho: sem inscrição, nada chega aqui mesmo que o servidor não responda. */
+    async desliga() { const i = await push.inscricao(); push.ligado = false; if (i) { await i.unsubscribe(); await aviso('push_desliga', { endereco: i.endpoint }).catch(() => {}); } },
+  };
 
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
@@ -103,7 +126,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     delete document.body.dataset.fora;
     $('#main').innerHTML = '<p class="mut">Abrindo seus dados…</p>';
     try { ultimo = await busca(); } catch (e) { if (e?.message === 'dois_fatores') { uid = null; tela('codigo'); } else semDados(); return; }
-    pronto = true;
+    pronto = true; push.ve();
     abrir(store, new Map(ultimo));
   }
   /* Ao voltar para o app, busca o que mudou em outro aparelho. */
@@ -152,6 +175,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
       <p class="hint">A chave só permite ler. Ela fica cifrada no servidor e não aparece de novo no app. Você pode desligar aqui ou no site da Pluggy.</p>${fim('Ligar')}</form>`);
   A.sair = async () => {
     await depois(() => {});
+    await push.desliga().catch(() => {});
     const { error } = await sb.auth.signOut({ scope: 'local' });
     if (error) toast(texto(error)); else if (!uid) tela('entrar');
   };
@@ -244,5 +268,5 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
 
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   inicio();
-  return { banco, aviso, novos, url: URL_BANCO + '/functions/v1/aviso', nome, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
+  return { banco, aviso, novos, push, url: URL_BANCO + '/functions/v1/aviso', nome, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
 };
