@@ -129,7 +129,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     user = u; $('#abre')?.remove();
     const d = document.createElement('dialog'); d.id = 'cadeado'; d.setAttribute('closedby', 'none'); d.setAttribute('aria-labelledby', 'ct');
     d.innerHTML = `${marca3d()}<h2 id="ct" tabindex="-1" autofocus>Saldo Claro bloqueado</h2><form data-c="cadeado">${fim('Usar digital ou rosto')}</form>
-      <details><summary>Usar a senha</summary><form data-c="cadeadoSenha"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden>${senha('atual5', 'Sua senha')}${fim('Desbloquear')}</form></details><button type="button" data-a="sair">Sair da conta</button>`;
+      <p class="ou">ou com a senha</p><form data-c="cadeadoSenha"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden>${senha('atual5', 'Senha')}${ver}${fim('Desbloquear')}</form><button type="button" data-a="sair">Sair da conta</button>`;
     d.addEventListener('cancel', e => e.preventDefault());
     d.addEventListener('close', () => { if (trava && d.isConnected) d.showModal(); });
     document.body.append(d); d.showModal(); d.append($('#toast'));
@@ -342,7 +342,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     const botao = form.querySelector('button.p'), er = form.querySelector('[data-er]'), f = Object.fromEntries(new FormData(form));
     for (const k of ['email', 'nome']) if (f[k]) f[k] = f[k].trim();
     er.hidden = true; botao.disabled = true; botao.setAttribute('aria-busy', 'true');
-    try { await acao(f); } catch (x) { er.textContent = x?.code === 'invalid_credentials' && uid ? 'A senha atual não confere.' : texto(x); er.hidden = false; }
+    try { await acao(f); } catch (x) { er.textContent = x?.code === 'invalid_credentials' && (uid || form.dataset.c === 'cadeadoSenha') ? 'A senha não confere.' : texto(x); er.hidden = false; }
     botao.disabled = false; botao.removeAttribute('aria-busy');
   });
   document.addEventListener('click', e => {
