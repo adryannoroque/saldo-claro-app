@@ -5,7 +5,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const URL_BANCO = 'https://lvjzvahzruxuvbmxdksl.supabase.co', CHAVE = 'sb_publishable_bRC2L94XmlZiydYOmC0E4Q_1r2CtxYm';
   const AQUI = location.origin + location.pathname, link = new URLSearchParams(location.hash.slice(1));
   /* Um link nunca troca a conta sozinho: alguém poderia mandar um link que abre a conta dele, e a pessoa lançaria os gastos lá. */
-  const sb = supabase.createClient(URL_BANCO, CHAVE, { auth: { detectSessionInUrl: false } });
+  const sb = supabase.createClient(URL_BANCO, CHAVE, { auth: { detectSessionInUrl: false, experimental: { passkey: true } } });
   const leToken = t => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return {}; } };
   const donoDoLink = () => leToken(link.get('access_token')).email || '';
   /* Só confere a senha, sem mexer na sessão aberta: entrar de novo derrubaria a verificação em duas etapas. */
@@ -41,6 +41,12 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     push_navegador: 'Este navegador não recebe notificações. No Android, use o app instalado pelo Chrome.',
     push_avisos: 'Ligue primeiro os avisos do celular.',
     push_falhou: 'A notificação de teste não saiu. Tente de novo em instantes.',
+    passkey_disabled: 'A entrada com digital ainda não está liberada. Use a senha.',
+    too_many_passkeys: 'Sua conta chegou ao limite de aparelhos com digital. Remova um para ligar outro.',
+    webauthn_credential_not_found: 'Esta digital não está mais ligada à conta. Entre com a senha e ligue de novo em Minha conta.',
+    webauthn_challenge_expired: 'Demorou demais. Tente de novo.',
+    webauthn_verification_failed: 'A digital não foi aceita. Tente de novo ou use a senha.',
+    digital_nao: 'A digital não foi confirmada. Tente de novo ou use a senha.',
     over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
   };
   const texto = e => semRede(e) ? 'Sem conexão. Confira a internet e tente de novo.' : ERROS[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';
@@ -81,6 +87,24 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     async desliga(saindo) { if (!saindo) localStorage.removeItem('saldo-claro-push'); const i = await push.inscricao(); push.ligado = false; if (i) { await i.unsubscribe(); await aviso('push_desliga', { endereco: i.endpoint }).catch(() => {}); } },
   };
 
+  /* Entrar com digital ou rosto (passkey). A digital nunca sai do aparelho: o servidor guarda só uma chave pública.
+     DIGITAL, no aparelho, só diz se a tela de entrada mostra o botão. Quem ativou as duas etapas continua precisando do código. */
+  const DIGITAL = 'saldo-claro-digital', EXISTE = ['webauthn_credential_exists', 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'];
+  const digital = ({ data, error }) => { if (error?.__isWebAuthnError) throw { code: EXISTE.includes(error.code) ? error.code : 'digital_nao' }; return certo({ data, error }); };
+  async function digitais() {
+    const { data, error } = await sb.auth.passkey.list(), caixa = $('[data-digitais]');
+    if (!caixa || error || !window.PublicKeyCredential) return;
+    const aqui = localStorage.getItem(DIGITAL);
+    if (aqui && !data.length) localStorage.removeItem(DIGITAL);
+    caixa.innerHTML = `<div class="in" style="border-top:1px solid var(--line)"><h3>Entrar com digital ou rosto</h3>${data.length ? `<ul class="list">${data.map(k => `<li><span class="gro">${esc(k.friendly_name || 'Aparelho')}<br><span class="sm mut">${k.id === aqui ? 'Este aparelho, ligado' : 'Ligado'} em ${new Date(k.created_at).toLocaleDateString('pt-BR')}</span></span><button type="button" data-a="tiraDigital" data-id="${esc(k.id)}" aria-label="Remover ${esc(k.friendly_name || 'aparelho')}">Remover</button></li>`).join('')}</ul>` : ''}</div>
+      ${data.some(k => k.id === aqui) ? '' : `<form data-c="ligaDigital"><p class="mut">Vale a digital, o rosto ou o bloqueio de tela. Quem consegue desbloquear este aparelho também consegue entrar na sua conta.</p><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual4', 'Sua senha')}${fim('Ligar neste aparelho')}</form>`}`;
+  }
+  A.tiraDigital = async e => {
+    try { certo(await sb.auth.passkey.delete({ passkeyId: e.id })); } catch (x) { toast(texto(x)); return; }
+    if (localStorage.getItem(DIGITAL) === e.id) localStorage.removeItem(DIGITAL);
+    toast('Removido. Para entrar por ele, só com a senha.'); await digitais();
+  };
+
   /* ---------- telas de fora ---------- */
   const senha = (nome, rotulo, tipo) => field(rotulo, `<input id="c-${nome}" name="${nome}" type="password" required ${tipo === 'nova' ? 'minlength="8" ' : ''}autocomplete="${tipo === 'nova' ? 'new-password' : 'current-password'}">`);
   const email = (v = '') => field('E-mail', `<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none" value="${esc(v)}">`);
@@ -101,7 +125,7 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
     const [titulo, campos, outros] = TELAS[nome](v);
     document.body.dataset.fora = '';
     if (!$('#top .marca3d')) $('#top').innerHTML = marca3d() + '<h1>Saldo Claro</h1><p>Cada total, explicado.</p>';
-    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2><form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
+    $('#main').innerHTML = `<div class="porta">${aviso ? `<p class="hint" role="status">${esc(aviso)}</p>` : ''}<h2 tabindex="-1">${titulo}</h2>${nome === 'entrar' && window.PublicKeyCredential && localStorage.getItem(DIGITAL) ? `<form data-c="digital">${fim('Entrar com digital ou rosto')}</form><p class="mut">Ou use a senha:</p>` : ''}<form data-c="${nome}">${campos}</form>${outros ? `<div class="outros">${outros}</div>` : ''}</div>`;
     $('#main h2').focus({ preventScroll: true });
   }
   function semDados() {
@@ -155,13 +179,13 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
 
   /* ---------- minha conta ---------- */
   const nome = () => user?.user_metadata?.nome || '';
-  A.conta = () => open('Minha conta', `
+  A.conta = () => { open('Minha conta', `
     <form data-c="nome"><h3>Nome</h3>${field('Como quer ser chamado', `<input id="c-nome" name="nome" required maxlength="60" autocomplete="name" value="${esc(nome())}">`)}${fim('Salvar nome')}</form>
     <form data-c="email"><h3>E-mail</h3><p class="mut">Hoje: ${esc(user.email)}</p>${field('E-mail novo', '<input id="c-email" name="email" type="email" required autocomplete="email" autocapitalize="none">')}${senha('atual', 'Sua senha')}${fim('Trocar e-mail')}</form>
     <form data-c="senha"><h3>Senha</h3><input type="email" autocomplete="username" value="${esc(user.email)}" hidden>${senha('atual2', 'Senha atual')}${senha('senha', 'Senha nova, com 8 caracteres ou mais', 'nova')}${ver}<p class="sm mut">Os outros aparelhos vão precisar entrar de novo.</p>${fim('Trocar senha')}</form>
     <form data-c="${temCodigo(user) ? 'desativar' : 'ativar'}"><h3>Verificação em duas etapas</h3>${temCodigo(user)
       ? `<p class="ok">Ativada</p><p class="mut">Para desativar, confirme a senha e o código.</p>${senha('atual3', 'Sua senha')}${codigo}${fim('Desativar')}`
-      : `<p class="mut">Além da senha, o app pede um código do app autenticador, como o Google Authenticator. Instale um antes de começar.</p>${senha('atual3', 'Sua senha')}${fim('Ativar')}`}</form>`);
+      : `<p class="mut">Além da senha, o app pede um código do app autenticador, como o Google Authenticator. Instale um antes de começar.</p>${senha('atual3', 'Sua senha')}${fim('Ativar')}`}</form><div data-digitais></div>`); digitais().catch(() => {}); };
   function telaAtivar(t) {
     fator = t.id;
     open('Ativar duas etapas', `<form data-c="confirmar">
@@ -188,6 +212,16 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
   const confere = async password => { certo(await fiscal.auth.signInWithPassword({ email: user.email, password })); await fiscal.auth.signOut({ scope: 'local' }); };
   const ENVIA = {
     async entrar(f) { await entrar(certo(await sb.auth.signInWithPassword({ email: f.email, password: f.senha })).session); },
+    async digital() {
+      try { await entrar(digital(await sb.auth.signInWithPasskey()).session); }
+      catch (x) { if (x?.code === 'webauthn_credential_not_found') localStorage.removeItem(DIGITAL); throw x; }
+    },
+    async ligaDigital(f) {
+      await confere(f.atual4);
+      try { localStorage.setItem(DIGITAL, digital(await sb.auth.registerPasskey()).id); }
+      catch (x) { if (!EXISTE.includes(x?.code)) throw x; localStorage.setItem(DIGITAL, 'sim'); }
+      close(); toast('Pronto. Na próxima vez, entre com a digital ou o rosto.');
+    },
     async criar(f) {
       const d = certo(await sb.auth.signUp({ email: f.email, password: f.senha, options: { data: { nome: f.nome }, emailRedirectTo: AQUI } }));
       if (d.session) await entrar(d.session);
@@ -273,5 +307,5 @@ self.SaldoConta = ({ marca3d, $, esc, field, banner, toast, open, close, A, abri
 
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   inicio();
-  return { banco, aviso, novos, push, url: URL_BANCO + '/functions/v1/aviso', nome, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha e duas etapas</button><button data-a="sair">Sair da conta</button>` };
+  return { banco, aviso, novos, push, url: URL_BANCO + '/functions/v1/aviso', nome, texto, ajustes: () => `<h3>Minha conta</h3><p class="mut">${nome() ? esc(nome()) + ', ' : ''}${esc(user?.email || '')}</p><button data-a="conta">Nome, e-mail, senha, digital e duas etapas</button><button data-a="sair">Sair da conta</button>` };
 };
