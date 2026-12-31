@@ -25,9 +25,11 @@ async function mensagem(d) {
   const titulo = x.estorno ? `Estorno de ${valor} no cartão` : duvida ? `Movimento de ${valor}`
     : cartao ? (x.n ? `Compra de ${valor} em ${x.n}x` : x.dv === 'parc' ? `Compra parcelada de ${valor}` : `Compra de ${valor} ${/credito/.test(t) ? 'no crédito' : 'no cartão'}`)
     : `${entra ? 'Entrou' : 'Saiu'} ${valor} ${pix ? 'no Pix' : /debito/.test(t) ? 'no débito' : entra ? 'na conta' : 'da conta'}`;
-  const quem = nome && pix && !cartao && !duvida ? `${entra ? 'De' : 'Para'} ${nome}` : nome, banco = `${cartao ? 'cartão' : 'conta'} ${d.app.replace(/ investimentos$/i, '')}${cartao && final ? ` final ${final[1]}` : ''}`;
-  const corpo = [x.n && x.dv !== 'parc' && `${x.n}x de ${real(x.cents)}`, quem, banco, d.h].filter(Boolean).join(', ');
-  return [titulo, (x.dv ? 'Confira no app. ' : '') + corpo[0].toUpperCase() + corpo.slice(1)];
+  /* Curto, para caber com a notificação recolhida: nome comprido é cortado entre palavras, e a hora fica por conta do celular, que já mostra. */
+  const curto = nome.length > 30 ? nome.slice(0, 31).replace(/\s+\S*$/, '').replace(/ (de|da|do|das|dos|e)$/i, '').slice(0, 30) : nome;
+  const quem = curto && pix && !cartao && !duvida ? `${entra ? 'De' : 'Para'} ${curto}` : curto, app = d.app.replace(/ investimentos$/i, '');
+  const corpo = [quem, x.n && x.dv !== 'parc' && `${x.n}x de ${real(x.cents)}`, cartao ? app + (final ? ` final ${final[1]}` : '') : `conta ${app}`].filter(Boolean).join(', ');
+  return [titulo, corpo[0].toUpperCase() + corpo.slice(1) + (x.dv ? '. Confira no app' : '')];
 }
 self.addEventListener('push', e => e.waitUntil((async () => {
   const d = e.data.json();
